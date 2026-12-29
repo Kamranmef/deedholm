@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Deedholm</title>
+<meta name="claude:search" content="Deedholm is a village-building game that doubles as a habit and workout tracker. A person logs workouts, study, side projects and paid work; each earns its own currency, which raises buildings, fits them out, researches a tech tree and welcomes settlers through seven ages. It shows a bright low-poly 3D island with day and night, seasons and villagers. Also known as a gamified fitness tracker, productivity game, city builder or idle village game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14303a">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Deedholm">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"><canvas id="world" aria-label="Your village. Drag to look around, pinch to zoom, tap a building to open it."></canvas><div id="bubbles" aria-hidden="true"></div></div>
+
+<header id="hud">
+  <div class="top">
+    <button id="ageBtn" data-go="hearth"><b id="ageName">Ember Age</b><span class="bar"><i id="ageBar"></i></span><small id="fireText">Hearth lit</small></button>
+    <button class="round" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </div>
+  <div id="purse"></div>
+  <div id="goods"></div>
+</header>
+
+<div id="side"></div>
+<div id="hint" hidden></div>
+<div id="timer" hidden></div>
+
+<section id="sheet" hidden aria-live="off"><div class="grab" data-act="close"></div><header><h2 id="sheetTitle"></h2><button class="round" data-act="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header><nav id="tabs" hidden></nav><div id="body"></div></section>
+
+<nav id="nav">
+  <button data-go="today"><svg><use href="#i-scroll"/></svg>Today<em id="bToday" hidden></em></button>
+  <button data-go="build"><svg><use href="#i-hammer"/></svg>Build<em id="bBuild" hidden></em></button>
+  <button data-go="log" class="big" aria-label="Log a deed"><svg><use href="#i-plus"/></svg><span>Log</span></button>
+  <button data-go="research"><svg><use href="#i-tree"/></svg>Research<em id="bResearch" hidden></em></button>
+  <button data-go="journal"><svg><use href="#i-book"/></svg>Journal</button>
+</nav>
+
+<div id="placeBar" hidden></div>
+<div id="modal" hidden></div>
+<div id="toasts" role="status"></div>
+<div id="boot"><h1>Deedholm</h1><p>Finding your village</p></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-brawn" viewBox="0 0 24 24"><path d="M1.5 9.5h2v5h-2zM4.3 6.5h3.4v11H4.3zM8.5 10.6h7v2.8h-7zM16.3 6.5h3.4v11h-3.4zM20.5 9.5h2v5h-2z"/></symbol>
+<symbol id="i-insight" viewBox="0 0 24 24"><path d="M12 6.2C9.8 4.6 6.6 4 2.5 4.2v13.6c4-.2 7.2.4 9.5 2 2.3-1.6 5.5-2.2 9.5-2V4.200C17.400 4 14.200 4.600 12 6.200zm-1 11C9 16.200 6.900 15.800 4.500 15.800V6.200c2.600 0 4.800.5 6.500 1.700zm8.500-1.400c-2.400 0-4.500.4-6.500 1.400V7.900c1.700-1.200 3.900-1.700 6.500-1.700z"/></symbol>
+<symbol id="i-craft" viewBox="0 0 24 24"><path d="M21.300 6.900l-3.600 3.600-3.200-.9-.9-3.200 3.600-3.600a6 6 0 0 0-7.600 7.700L2.700 17.400a2.600 2.600 0 1 0 3.700 3.700l6.900-6.900a6 6 0 0 0 8-7.300z"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 2.600L16.400 12 12 16.400 7.600 12z"/></symbol>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M11 22V11h2v11zM12 1.500c1.700 1.600 1.700 4 0 5.600-1.700-1.600-1.700-4 0-5.600zM7 5.500c2.500.2 4 1.700 4.200 4.200C8.700 9.500 7.200 8 7 5.500zm10 0c-.2 2.500-1.700 4-4.200 4.200.2-2.500 1.700-4 4.200-4.200zM6.500 10.500c2.600.2 4.300 1.800 4.500 4.500-2.700-.2-4.300-1.900-4.500-4.500zm11 0c-.2 2.600-1.800 4.300-4.500 4.500.2-2.700 1.900-4.300 4.500-4.500z"/></symbol>
+<symbol id="i-timber" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 6h13a5 6 0 0 1 0 12H6A5 6 0 0 1 6 6zm0 2.300A2.700 3.700 0 1 0 6 15.700 2.700 3.700 0 0 0 6 8.300zM12 9v1.500h7V9zm1.500 4v1.500H20V13zM6 10.200a1.200 1.800 0 1 1 0 3.600 1.200 1.800 0 0 1 0-3.600z"/></symbol>
+<symbol id="i-stone" viewBox="0 0 24 24"><path d="M7 5l7-1.500L20.500 9 22 16.500 17 20H6l-4-5 1.500-6z"/></symbol>
+<symbol id="i-iron" viewBox="0 0 24 24"><path d="M2 7h13c2 0 4.500-.5 7-2-1 5-4 6.500-7 7v3l3 4H7l3-4v-3C6 12 3 10.500 2 7z"/></symbol>
+<symbol id="i-coal" viewBox="0 0 24 24"><path d="M9 11l3-6 5 1 3 5-2 4h-6zM2 18l2-5 4-1 3.500 5L9 21H4zM12.500 17l6-1L22 19l-2 2.500h-8z"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M13.500 1.500L4 13.500h6.500L9 22.500l10.500-13H13z"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.500 1.500c.8 4 5.500 6 5.500 12a6 6 0 0 1-12 .3c0-2.800 1.300-4.300 2.500-5.800.3 1.600 1 2.500 2 3 .4-3-.3-6 2-9.500z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2h4l.6 2.700 1.900.8 2.400-1.500 2.800 2.800-1.500 2.400.8 1.900L23.500 12l-2.500 2-.8 1.900 1.500 2.400-2.800 2.800-2.400-1.500-1.900.8L14 23h-4l-.6-2.600-1.900-.8-2.400 1.500-2.800-2.800 1.500-2.400L3 14 .5 12 3 10.100l.8-1.900-1.500-2.400L5.100 3l2.400 1.500 1.900-.8zM12 8.500a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M5.500 3.400L12 9.900l6.500-6.500 2.100 2.100L14.100 12l6.500 6.500-2.100 2.100L12 14.100l-6.500 6.500-2.100-2.100L9.900 12 3.400 5.500z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M10.300 3h3.400v7.300H21v3.400h-7.300V21h-3.400v-7.300H3v-3.400h7.300z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M3 10.300h18v3.400H3z"/></symbol>
+<symbol id="i-scroll" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 2h12.500A2.500 2.500 0 0 1 21 4.500V8h-3v11a3 3 0 0 1-3 3H4.500A2.500 2.500 0 0 1 2 19.500V17h3V5a3 3 0 0 1 1-3zm2 5v2h7V7zm0 4v2h7v-2zm0 4v2h5v-2z"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path d="M9 2.500l7 .5 5.500 5.500-3.300 3.300-2.600-2.600L5 20.300a1.900 1.900 0 0 1-2.700-2.700L13 7 10.500 4.500z"/></symbol>
+<symbol id="i-tree" viewBox="0 0 24 24"><path d="M9.500 2h5v5h-1.700v2.500h6.700V14H22v7h-7v-7h2v-2.200H7V14h2v7H2v-7h2.500V9.500h6.700V7H9.500z"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.500 2H20v15H6a1.500 1.500 0 0 0 0 3h14v2H5.500A2.500 2.500 0 0 1 3 19.500v-15A2.500 2.500 0 0 1 5.500 2zM8 6v2h8V6zm0 4v2h6v-2z"/></symbol>
+<symbol id="i-chest" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 4h12a4 4 0 0 1 4 4v3h-7.500V9.500h-5V11H2V8a4 4 0 0 1 4-4zM2 12.500h7.500V15h5v-2.500H22V20H2z"/></symbol>
+<symbol id="i-face" viewBox="0 0 24 24"><path d="M12 2.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3.500 21.500c.3-5.500 3.500-8.300 8.500-8.300s8.200 2.800 8.500 8.300z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2.500 0h5V7a2.500 2.500 0 0 0-5 0z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 1.800l3.100 6.700 7.200.9-5.300 5 1.400 7.200L12 18l-6.400 3.600L7 14.400l-5.300-5 7.200-.9z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M9.300 19.500L2.500 12.700l2.300-2.300 4.500 4.500L19.200 5l2.300 2.300z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 3v4h13v3H7v4L1.500 8.500zM17 10.500V14l5.500 1.500L17 21v-4H4v-3h13z"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="M12 1l4 4.500h-2.500v5h5V8L23 12l-4.500 4v-2.500h-5v5H16L12 23l-4-4.500h2.500v-5h-5V16L1 12l4.500-4v2.500h5v-5H8z"/></symbol>
+<symbol id="i-turn" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.700 5.800l2.900.8A5 5 0 1 0 12 7v3L6 5.500 12 1z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M12 2.500L1.500 12H5v9.500h5.500V15h3v6.500H19V12h3.500z"/></symbol>
+<symbol id="i-rest" viewBox="0 0 24 24"><path d="M14 2.500A9.800 9.800 0 1 0 21.500 16 8.500 8.500 0 0 1 14 2.500z"/></symbol>
+</defs></svg>
+<script src="lib/three.min.js"></script>
+<script src="js/content.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
