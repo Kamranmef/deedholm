@@ -13,6 +13,7 @@ const SCENES = {
     ['wren', 'shock', 'Oh! Our homes! All of them! Why would you do this to us?', 'oh'], ['grizel', 'laugh', 'Oh, do not cry. You can have it all back!', 'laugh'], ['grizel', 'point', 'You may put something up every time one human does something useful. A human in another world. I chose them myself.'], ['grizel', 'laugh', 'I chose the laziest one there is. So, by my sums: never! Ah ha ha haaa!', 'laugh'],
     ['wren', 'leave', 'Then that is that. Come on, everyone. There are boats.', 'quiet'], [null, '', '', 'leave'],
     ['burdock', 'worry', 'They have all gone.', 'ember'], ['burdock', 'think', 'I have read about that human, though. I do not think the witch looked very closely.'], ['burdock', 'brave', 'So I am staying. You do something useful out there, and I will build something in here. That is the whole plan.'], ['burdock', 'point', 'It can be her curse, or it can be the best thing that ever happened to us. That part is up to you.']],
+  t_again: [['burdock', 'wave', 'The tour again? Gladly. I do like explaining things.'], ['burdock', 'point', 'Follow me. Nothing here costs you anything, and you can leave whenever you like.']],
   t_home: [['burdock', 'wave', 'Right. One fire, no roofs, and you. I have started with less. Not often.'], ['burdock', 'point', 'First job: somewhere to sleep. I have been in a hedge. Press Build, down there.']],
   t_rush: [['burdock', 'cheer', 'There it goes! Look at that scaffolding.'], ['burdock', 'ledger', 'Everything takes time to build. Seconds now, hours later on. Your sessions take the same time off, and Brawn hurries it along. Try that.']],
   t_folk: [['wren', 'wave', 'Hello. I got as far as the beach, and then I saw a roof. Is there room for one more?'], ['burdock', 'cheer', 'Wren! There is always room. Well, there is now. Go and welcome her.']],
@@ -33,22 +34,37 @@ const RAID = [['laugh', 'HA HA HA! Knock knock!'], ['charge', 'Last one up the b
 
 /* ---------- The guided start ----------
    say: a scene to play first. Otherwise a small card with an arrow: spot is what to point at (first match on screen), only what may be pressed,
-   when moves it on once true, skip leaves it out for a village that is past it */
+   when moves it on once true, skip leaves it out for a village that is past it. stuck says why it cannot be done right now: then nothing is
+   locked and there is a button to go on. Every card has Skip tutorial, always: nobody may ever be held here */
 const own = (S, t) => S.b.some(b => b.t === t), up = (S, t) => S.b.some(b => b.t === t && b.l), BLD = '#nav [data-go=build]', RAISE = '[data-act=raise][data-t=home]', TAB = k => `#tabs [data-k=${k}]`, known = S => S.res.length > 0 || Object.keys(S.tech).length > 0, sheet = v => () => UI.V.v === v;
+const free = S => S.pop < G.popCap(S), short = (S, c) => !G.canPay(S, UI.logs, c), dear = S => { const w = G.balance(S, UI.logs).insight, l = G.TT.filter(id => G.techOpen(S, id)); return !l.some(id => G.cost.tech(id, G.techRank(S, id) + 1) <= w); };
 const GUIDE = [
   { say: 't_home', skip: S => own(S, 'home') },
-  { t: () => UI.placing ? 'That is a good spot. Press \u201cPut it here\u201d, or tap another pale square first.' : UI.V.v === 'build' ? 'Raise a home. It costs a little Brawn, and you have some to start with.' : 'Press Build.', spot: ['#placeBar .main', RAISE, TAB('raise'), BLD], only: ['#placeBar', RAISE, TAB('raise'), BLD], when: S => own(S, 'home') },
-  { say: 't_rush', skip: S => up(S, 'home') },
-  { t: () => 'Press \u201cFinish it now\u201d, or wait a few seconds.', open: S => { const h = S.b.find(b => b.t === 'home' && b.up); h && UI.open('item', { id: h.i }); }, spot: ['[data-act=rush]'], only: ['[data-act=rush]'], when: S => up(S, 'home') },
-  { say: 't_folk', skip: S => S.pop > 0, close: 1 },
-  { t: () => UI.V.v === 'build' ? 'Settlers, then Welcome.' : 'Press Build, then Settlers.', spot: ['[data-act=settle]', TAB('folk'), BLD], only: ['[data-act=settle]', TAB('folk'), BLD], when: S => S.pop > 0 },
-  { say: 't_tech', skip: known, close: 1 },
-  { t: () => UI.V.v === 'research' ? 'Choose a study here, then press Start.' : 'Press Research.', spot: ['.detail [data-act=learn]', '#nav [data-go=research]'], only: ['#tree', '.detail', '#nav [data-go=research]'], when: known },
+  { t: () => UI.placing ? 'That is a good spot. Press \u201cPut it here\u201d, or tap another pale square first.' : UI.V.v === 'build' ? 'Raise a home. It costs a little Brawn, and you have some to start with.' : 'Press Build.', spot: ['#placeBar .main', RAISE, TAB('raise'), BLD], only: ['#placeBar', RAISE, TAB('raise'), BLD], when: S => own(S, 'home'), stuck: S => !UI.placing && short(S, G.cost.raise('home', 1)) ? 'We are short of Brawn for a home just now. A workout session brings more. Homes are under Build, whenever you are ready.' : '' },
+  { say: 't_rush', skip: S => up(S, 'home') || !own(S, 'home') },
+  { t: () => 'Press \u201cFinish it now\u201d, or wait a few seconds.', open: S => { const h = S.b.find(b => b.t === 'home' && b.up); h && UI.open('item', { id: h.i }); }, spot: ['[data-act=rush]'], only: ['[data-act=rush]'], when: S => up(S, 'home') || !own(S, 'home') },
+  { say: 't_folk', skip: S => S.pop > 0 || !up(S, 'home'), close: 1 },
+  { t: () => UI.V.v === 'build' ? 'Settlers, then Welcome.' : 'Press Build, then Settlers.', spot: ['[data-act=settle]', TAB('folk'), BLD], only: ['[data-act=settle]', TAB('folk'), BLD], when: S => S.pop > 0 || !up(S, 'home'), stuck: S => !free(S) || short(S, G.cost.folk(S.pop + 1)) ? 'We cannot take anybody in just yet. A settler costs Coin and food. They are under Build, then Settlers, whenever you are ready.' : '' },
+  { say: 't_tech', skip: S => known(S) || !up(S, 'home'), close: 1 },
+  { t: () => UI.V.v === 'research' ? 'Choose a study here, then press Start.' : 'Press Research.', spot: ['.detail [data-act=learn]', '#nav [data-go=research]'], only: ['#tree', '.detail', '#nav [data-go=research]'], when: known, stuck: S => dear(S) ? 'We do not have enough Insight for a study yet. A study session brings more. Then open Research, choose one and press Start.' : '' },
   { t: () => 'This is how long our fire keeps burning. Every session you finish feeds it for three more days. If it goes out we all sleep until you are back, and nothing is lost.', spot: ['#ageBtn'], btn: 'Understood', dim: 1, close: 1 },
   { t: () => 'What you do out there turns into these. Workouts make Brawn. Study makes Insight. Projects make Craft. Paid work makes Coin.', spot: ['#purse'], btn: 'Got it', dim: 1 },
   { say: 't_gorm', skip: S => S.age > 1 },
   { say: 't_go' },
   { t: () => 'Whenever you are ready, this is the button.', spot: ['#nav .big'], btn: 'I will look round first', last: 1, when: () => !!UI.S.ses || UI.V.v === 'start' }
+];
+/* the tour again, for showing somebody or for a reminder. It opens each page itself. Nothing is locked, spent or saved, so closing the game ends it */
+const SHOW = [
+  { say: 't_again' },
+  { go: () => UI.open('build', { tab: 'raise' }), t: () => 'Homes, farms and everything else go up here. Workouts bring the Brawn that pays for them.', spot: [RAISE, TAB('raise')], btn: 'Next' },
+  { go: () => UI.open('build', { tab: 'folk' }), t: () => 'Settlers move in when there is a spare bed. They cost Coin, which comes from paid work, and a little food.', spot: ['[data-act=settle]', TAB('folk')], btn: 'Next' },
+  { go: () => UI.open('research'), t: () => 'The book of studies. Study sessions bring Insight. Save up the whole price, press Start, and the scholars get to work.', spot: ['.detail [data-act=learn]', '#tree .tabs2'], btn: 'Next' },
+  { go: () => UI.open('journal'), t: () => 'Everything you have ever done is kept in the Journal: strength graphs, a study calendar, project notes and pay.', spot: ['#tabs'], btn: 'Next' },
+  ...GUIDE.filter(g => g.dim),
+  { t: () => 'And the cup opens the rankings, to see how the other villages are getting on.', spot: ['#ranksBtn'], btn: 'Next', dim: 1, skip: () => document.querySelector('#ranksBtn').hidden },
+  { say: 't_gorm', skip: S => S.age > 1 },
+  { say: 't_go' },
+  { t: () => 'Whenever you are ready, this is the button.', spot: ['#nav .big'], btn: 'Done', last: 1, when: () => !!UI.S.ses || UI.V.v === 'start' }
 ];
 
 /* ---------- Ask Burdock ---------- shown once at the top of each screen, and listed under Settings */
@@ -81,15 +97,15 @@ const THORNS = `<svg class="thorns" viewBox="0 0 400 200" preserveAspectRatio="n
 /* a full-screen scene: o.stage(name, next) may do something in the world for a line, and calls next when it is finished */
 Story.play = function (name0, o) {
   o = o || {}; const L = typeof name0 === 'string' ? SCENES[name0] : name0, box = $q('#story'); let i = -1, busy = false; clearInterval(typing); typing = 0; drop(); Story.active = true; Story.name = typeof name0 === 'string' ? name0 : ''; Story.base = o.music || Music.want; box.hidden = false; box.className = o.cine ? 'cine' : ''; box.innerHTML = ''; UI.hud();
-  const end = () => { clearInterval(typing); typing = 0; run = null; Story.active = false; Actor.off(); box.hidden = true; box.innerHTML = ''; o.done && o.done(); }, next = () => {
-    if (typing) { const e = box.querySelector('.say'); clearInterval(typing); typing = 0; e.textContent = e.dataset.full; return; } if (busy) return; if (++i >= L.length) return end(); const [who, pose, text, fx] = L[i], first = i === 0;
+  const end = () => { if (run !== me) return; clearInterval(typing); typing = 0; run = null; Story.active = false; Actor.off(); box.hidden = true; box.innerHTML = ''; o.done && o.done(); }, next = () => {
+    if (run !== me) return; if (typing) { const e = box.querySelector('.say'); clearInterval(typing); typing = 0; e.textContent = e.dataset.full; return; } if (busy) return; if (++i >= L.length) return end(); const [who, pose, text, fx] = L[i];
     const show = () => {
-      busy = false; if (!text) return next(); box.classList.remove('show'); const evil = who && EVIL[who], last = i === L.length - 1 && o.last; box.querySelectorAll('.bubble,.told,.skip').forEach(e => e.remove()); box.classList.toggle('evil', !!evil); if (evil && !box.querySelector('.thorns')) box.insertAdjacentHTML('afterbegin', THORNS); if (!evil) { const t = box.querySelector('.thorns'); t && t.remove(); }
+      if (run !== me) return; busy = false; if (!text) return next(); box.classList.remove('show'); const evil = who && EVIL[who], last = i === L.length - 1 && o.last; box.querySelectorAll('.bubble,.told,.skip').forEach(e => e.remove()); box.classList.toggle('evil', !!evil); if (evil && !box.querySelector('.thorns')) box.insertAdjacentHTML('afterbegin', THORNS); if (!evil) { const t = box.querySelector('.thorns'); t && t.remove(); }
       if (evil) Music.play(EVIL[who]); else if (pose !== 'shock') Music.play(Story.base); if (who) Actor.put(box, who, pose); else Actor.off();
-      box.insertAdjacentHTML('beforeend', `${o.cine || (first && L.length > 2) || box.dataset.sk ? '<button class="skip" data-act="storySkip">Skip</button>' : ''}${who ? `<div class="bubble ${window.Cast && Cast.on ? Cast.side(who) : 'left'}"><b>${name(who)}</b><p class="say"></p><span class="more">${last ? o.last : 'Tap to go on'}</span></div>` : `<div class="told"><p class="say"></p><span class="more">${last ? o.last : 'Tap to go on'}</span></div>`}`); type(box.querySelector('.say'), text, who);
+      box.insertAdjacentHTML('beforeend', `${o.cine || L.length > 1 ? '<button class="skip" data-act="storySkip">Skip</button>' : ''}${who ? `<div class="bubble ${window.Cast && Cast.on ? Cast.side(who) : 'left'}"><b>${name(who)}</b><p class="say"></p><span class="more">${last ? o.last : 'Tap to go on'}</span></div>` : `<div class="told"><p class="say"></p><span class="more">${last ? o.last : 'Tap to go on'}</span></div>`}`); type(box.querySelector('.say'), text, who);
     };
     if (fx && o.stage) { busy = true; if (!text) { box.classList.remove('evil'); box.classList.add('show'); Actor.off(); box.querySelectorAll('.bubble,.told,.thorns').forEach(e => e.remove()); } o.stage(fx, show); } else show();
-  }; run = { next, end }; next();
+  }, me = run = { next, end }; next();
 };
 Story.next = () => run && run.next(); Story.skip = () => run && run.end(); Story.raid = done => { const [p, t] = RAID[Math.floor(Math.random() * RAID.length)]; Story.play([['gorm', p, t, 'gorm'], ['wren', 'shock', FRIGHT[Math.floor(Math.random() * FRIGHT.length)], 'oh']], { stage: Play.stage, done }); };
 
@@ -97,21 +113,28 @@ Story.next = () => run && run.next(); Story.skip = () => run && run.end(); Story
 let shown = '', target = null, looping = false; const arrow = () => $q('#arrow');
 const follow = () => { if (!target || !target.isConnected || Story.active || $q('#coach').hidden) { arrow().hidden = true; looping = false; return; } const r = target.getBoundingClientRect(), a = arrow(), below = r.top < 96; a.hidden = !r.width; a.classList.toggle('below', below); a.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 64, r.left + r.width / 2 - 28))}px,${below ? r.bottom + 6 : r.top - 74}px)`; const d = $q('#dim'); if (!d.hidden) Object.assign(d.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' }); requestAnimationFrame(follow); };
 const drop = () => { $q('#coach').hidden = true; document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot')); $q('#dim').hidden = true; arrow().hidden = true; target = null; Story.lock = null; shown = ''; };
+/* tour: -1, or how far a repeated tour has come. That one lives only here, never in the saved village */
+let tour = -1; const at = () => tour >= 0 ? tour : UI.S.tut - 1, step = () => tour >= 0 ? SHOW[tour] : GUIDE[UI.S.tut - 1], on = () => { if (tour >= 0) tour++; else { UI.S.tut++; UI.save(); } };
+const over = () => { const S = UI.S; if (typing && !Story.active) { clearInterval(typing); typing = 0; } if (tour >= 0) tour = -1; else { S.tut = 99; S.flags.toured = 1; } for (const k of ['start', 'build', 'research']) S.tips[k] = 1; UI.save(); drop(); };
+Story.teaching = () => tour >= 0 || (UI.S.tut > 0 && UI.S.tut < 99); Story.tour = () => { if (UI.S.tut > 0 && UI.S.tut < 99) { UI.S.tut = 99; UI.S.flags.toured = 1; UI.save(); } drop(); tour = 0; Story.opened = Story.shut = ''; Story.guide(); };
+/* on a phone the card sits above the menu while a page is open, and goes to the top only if it would cover what it points at */
+const place = (el, c) => { if (el !== target && el) { const b = el.closest('#body'); if (b) el.scrollIntoView({ block: 'center' }); } const r = el && el.getBoundingClientRect(), y = innerHeight - 84 - c.offsetHeight; return r && r.bottom > y && r.top < innerHeight - 90 ? '' : 'foot'; };
 Story.guide = function () {
-  const S = UI.S, c = $q('#coach'); if (S.tut < 1 || S.tut > GUIDE.length || !S.flags.started) return drop(); if (Story.active || UI.busy()) { Story.lock = null; c.hidden = true; arrow().hidden = true; $q('#dim').hidden = true; shown = ''; return; }
-  let g = GUIDE[S.tut - 1]; while (g && ((g.skip && g.skip(S)) || (g.when && g.when(S)))) { S.tut++; UI.save(); g = GUIDE[S.tut - 1]; } if (!g) { S.tut = 99; S.flags.toured = 1; UI.save(); return drop(); }
-  if (g.close && UI.sheetOpen()) { drop(); return UI.close(); }
-  if (g.say) { drop(); const at = S.tut; Story.play(g.say, { stage: Play.stage, done: () => { if (UI.S.tut === at) UI.S.tut++; UI.save(); Play.music(); UI.render(); } }); return; }
-  if (g.open && !UI.sheetOpen()) { const f = g.open; if (Story.opened !== S.tut) { Story.opened = S.tut; f(S); return; } }
-  const txt = g.t(), key = S.tut + txt; if (shown !== key) { shown = key; const must = g.only && S.tut <= 8; c.innerHTML = `${FACE.burdock('happy')}<div><p class="say"></p>${g.btn ? `<button class="btn main" data-act="coach">${g.btn}</button>` : ''}</div>${must && !S.flags.toured ? '' : '<button class="quit" data-act="coachOff">Skip tour</button>'}`; type(c.querySelector('.say'), txt, 'burdock'); }
-  c.hidden = false; Story.lock = g.only || null; c.className = UI.placing ? 'top' : UI.sheetOpen() ? '' : 'low'; document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot')); const el = (g.spot || []).map(q => [...document.querySelectorAll(q)].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest('[hidden]') && !(e.matches('#tabs .on')); })).find(Boolean); $q('#dim').hidden = !(g.dim && el);
+  const S = UI.S, c = $q('#coach'); if (!Story.teaching() || !S.flags.started) return drop(); if (Story.active || UI.busy()) { Story.lock = null; c.hidden = true; arrow().hidden = true; $q('#dim').hidden = true; shown = ''; return; }
+  let g = step(); while (g && ((g.skip && g.skip(S)) || (g.when && g.when(S)))) { on(); g = step(); } if (!g) return over();
+  const id = (tour >= 0 ? 'again' : 'first') + at(); if (g.close && Story.shut !== id) { Story.shut = id; if (UI.sheetOpen()) { drop(); return UI.close(); } }
+  if (g.say) { drop(); const was = at(), re = tour >= 0; Story.play(g.say, { stage: Play.stage, done: () => { if (at() === was && re === tour >= 0) on(); UI.save(); Play.music(); UI.render(); } }); return; }
+  if (Story.opened !== id && (g.go || (g.open && !UI.sheetOpen()))) { Story.opened = id; (g.go || g.open)(S); if (g.open) return; }
+  const halt = g.stuck ? g.stuck(S) : '', btn = halt ? 'Go on' : g.btn, txt = halt || g.t(), key = id + txt; if (shown !== key) { shown = key; c.innerHTML = `${FACE.burdock(halt ? 'worry' : 'happy')}<div><p class="say"></p><div class="acts">${btn ? `<button class="btn main" data-act="coach">${btn}</button>` : ''}${g.last ? '' : '<button class="quit" data-act="coachOff">Skip tutorial</button>'}</div></div>`; const y = c.querySelector('.say'); c.hidden = false; y.style.minHeight = ''; y.textContent = txt; y.style.minHeight = y.offsetHeight + 'px'; type(y, txt, 'burdock'); }
+  c.hidden = false; Story.lock = halt ? null : g.only || null; document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot')); const el = halt ? null : (g.spot || []).map(q => [...document.querySelectorAll(q)].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest('[hidden]') && !(e.matches('#tabs .on')); })).find(Boolean); $q('#dim').hidden = !(g.dim && el);
+  c.className = UI.placing ? 'top' : !UI.sheetOpen() ? 'low' : innerWidth < 900 ? place(el, c) : '';
   if (el) { el.classList.add('spot'); if (el !== target) { target = el; const b = el.closest('#body'); if (b) el.scrollIntoView({ block: 'center' }); } if (!looping) { looping = true; follow(); } } else target = null;
 };
 const allowed = t => !Story.lock || t.closest(['#coach', '#story', '#modal', '#toasts', '[data-act=close]', ...Story.lock].join());
 Story.nudge = () => { const c = $q('#coach'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); UI.play('no'); };
 document.addEventListener('click', e => { if (Story.lock && !Story.active && !allowed(e.target) && !e.target.closest('#stage')) { e.preventDefault(); e.stopImmediatePropagation(); Story.nudge(); } }, true);
-Story.coach = () => { const S = UI.S, g = GUIDE[S.tut - 1]; if (typing) { clearInterval(typing); typing = 0; } S.tut = g && g.last ? 99 : S.tut + 1; if (S.tut === 99) S.flags.toured = 1; if (S.tut === 99) for (const k of ['start', 'build', 'research']) S.tips[k] = 1; UI.save(); drop(); UI.render(); }; Story.off = () => { UI.S.tut = 99; UI.S.flags.toured = 1; UI.save(); drop(); UI.render(); };
+Story.coach = () => { const g = step(); if (typing) { clearInterval(typing); typing = 0; } if (!g || g.last) over(); else { on(); drop(); } UI.render(); Story.guide(); }; Story.off = () => { over(); UI.render(); };
 /* a one-time tip at the top of a screen */
 const tipKey = Story.tipKey = (view, tab) => view === 'build' && (tab === 'war' || tab === 'barter') ? tab : TIPFOR[view] || '';
-Story.tip = (view, tab) => { const S = UI.S, k = tipKey(view, tab); if (!k || !TIPS[k] || (S.tut > 0 && S.tut < 99)) return ''; const want = UI.helpOpen() || !S.tips[k]; if (!want) return ''; return `<div class="tip">${FACE.burdock('happy')}<div><b>${TIPS[k][0]}</b><p>${TIPS[k][1]}</p></div><button class="round" data-act="tipOk" data-k="${k}" aria-label="Close this tip"><svg><use href="#i-x"/></svg></button></div>`; };
+Story.tip = (view, tab) => { const S = UI.S, k = tipKey(view, tab); if (!k || !TIPS[k] || Story.teaching()) return ''; const want = UI.helpOpen() || !S.tips[k]; if (!want) return ''; return `<div class="tip">${FACE.burdock('happy')}<div><b>${TIPS[k][0]}</b><p>${TIPS[k][1]}</p></div><button class="round" data-act="tipOk" data-k="${k}" aria-label="Close this tip"><svg><use href="#i-x"/></svg></button></div>`; };
 }
