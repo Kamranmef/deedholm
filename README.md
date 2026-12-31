@@ -1,50 +1,94 @@
 # Deedholm
 
-Log real deeds, build a village. Deedholm is a workout, study, project and work tracker that plays as a 3D village-builder. It runs in the browser, installs on a phone or computer, works offline, and has no build step.
+**Do something useful in your world. A village gets built in theirs.**
 
-![A late-game village in summer](docs/village.png)
+Grizel Sloe, the Blackthorn Witch, could not stand how happy one small village was, so she dropped a star on it. The people can have it all back, she said, but only a piece at a time, and only when one particular human does something useful. She picked the laziest one she could find. That is you. Everybody left except a badger called Burdock, who has decided to believe in you.
+
+Deedholm is a workout, study, project and work tracker that plays as a 3D village-builder. It runs in the browser, installs on a phone or computer, works offline, and has no build step.
+
+![The village](docs/village.svg)
 
 ## How it plays
 
+Press **Start**, do the thing, press **Finish**. While the clock runs you are in a room with villagers doing the same kind of thing, and it keeps running if you close the app. There are 18 rooms: write "Chemistry revision" and they are at the bench with flasks, write "Python" and they are at their screens. The game looks at every word you gave the session, and a button at the top lets you pick another room, which it remembers for that activity. Beside the room is a page for what you are doing:
+
+- **Workout:** bench press, squat and deadlift are ready, and you can add any other exercise, measured by weight, bodyweight, time or distance. Drag them into the order you want. Ticking a set starts a rest timer, and somebody to rest with.
+- **Study:** subjects with their own colours, topics covered, weak spots and things to come back to, which turn up again next time. A simple clock, or Pomodoro.
+- **Project:** plain notes.
+- **Paid work:** who it is for and the hourly rate.
+
 | You do | You earn | It pays for |
 | --- | --- | --- |
-| Workouts | Brawn | Raising buildings, extending them, clearing forest |
-| Study | Insight | The tech tree (66 studies over seven ages) |
-| Side projects | Craft | Fitting buildings out: every even level |
-| Paid work | Coin | Settlers, animals, decoration |
+| Workouts | Brawn | Raising and extending buildings, watchtowers, clearing forest |
+| Study | Insight | The book of studies: 72 of them over seven ages |
+| Side projects | Craft | Fitting buildings out, walls |
+| Paid work | Coin | Settlers, fighters, animals, decoration |
 
-- **Goods** (food, timber, stone, iron, coal, power) arrive by themselves, but only while the Hearth is lit, only up to the storage limit, and nothing can be bought with goods alone. No deeds, no progress.
-- **Ages** need offerings of all four currencies, finished studies and enough settlers.
-- **Pay is measured against your own weekly targets.** Meeting a target earns 700 points of that currency before bonuses, whether the target is 3 hours or 30.
-- **Pacing:** someone who meets all four targets every week finishes in about 96 weeks; someone doing double takes about 64. Check with `node tools/simulate.js`.
-- **Rest is fine.** Rest days keep the Hearth lit, a quiet week only halves the steady-weeks bonus, and workout time past three hours in a day earns a quarter.
+![A workout, resting between sets](docs/session.svg)
+
+It all goes into the **Journal**: a strength graph for every exercise (as a one-rep max, or reps, time or distance where that makes more sense), a study calendar in your subject colours, project notes, and what you earned each month from each company, with a spreadsheet to download.
+
+![The Journal](docs/journal.svg)
+
+- **Only time on the clock counts.** Hours cannot be typed in anywhere. Long sessions ask whether you are still going.
+- **Building and research take time**, from seconds to hours. Hurry them with Brawn or Insight; your own sessions take the same time off.
+- **Research is a book.** Every age is a page with five sections: farming, making, learning, trade and strength. The next page stays sealed: all you see of it is its emblem.
+- **The Hearth** burns for three days after any session or rest day. While it is lit the village makes goods. If it goes out everyone sleeps until you are back, and nothing is lost.
+- **Raids.** From the second age the witch's Brambles row over once a day. Build walls and watchtowers, hire fighters, and tap raiders to throw sparks. They can take goods and damage buildings, never your currencies, levels or settlers.
+- **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
+- **The island keeps your time.** Sunrise, sunset and seasons follow your device.
+- **Music** changes with the age, the kind of session, and whoever is talking. You can make your own lists for the village and for the clock, including rain, brown noise and binaural focus tones. The tunes are all played by code.
+- **The village has a sound.** From high up it is a soft murmur. Zoom in and you hear what is there: the fire, waves on the shore, hammers landing on a building site, birds, animals, people talking. Settings has a slider for it, and it stops while your clock runs.
+- **Wind** rolls across the island in gusts: grass bends, boughs bounce, tent cloth ripples, leaves blow past.
+- **Nobody walks through anything.** Everything that stands in the village is on one map of solid ground, doors open and close, and hands are placed on what they hold.
+- **Pacing:** someone who meets all four weekly targets finishes in roughly 95 weeks; someone doing double takes about 62.
+
+![Gorm, chief of the Brambles](docs/raiders.svg)
+
+![A raid](docs/raid.svg)
+
+## Accounts and rankings
+
+These are optional and need a free Firebase project: follow [SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md). Players then get the same village on every device, a unique village name, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Without it, each village is saved in its own browser, with a backup in Settings.
 
 ## Put it on your phone
 
-1. Push this folder to a GitHub repository.
-2. In the repository, open Settings, then Pages, and deploy from the `main` branch, root folder.
-3. Open the Pages address on your phone. In Chrome on Android, use the menu and choose Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. Chrome and Edge on a computer show an install button in the address bar.
+Open the site. In Chrome on Android choose Install app or Add to Home screen from the menu. In Safari on iPhone use Share, then Add to Home Screen. Chrome and Edge on a computer show an install button in the address bar.
 
-This version keeps its data in the browser on that device. Settings has a backup you can download and restore elsewhere.
-
-To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
+To host your own copy, push this folder to a GitHub repository, open Settings, Pages, and deploy the `main` branch from the root folder. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
 
 ## Code
 
 | File | Job |
 | --- | --- |
-| `js/rules.js` | All data, prices and logic. No drawing, no storage; runs in Node |
-| `js/models.js` | Every building, animal and ornament, made from simple shapes in code |
+| `js/data.js`, `js/rules.js` | The tables (buildings, research, ages), and all prices and logic. No drawing, no storage; runs in Node |
+| `js/models.js` | Every building, made from simple shapes in code, and the rule that keeps things from standing inside each other |
+| `js/trees.js` | The trees: grown from a rule, with leaves drawn in code |
+| `js/folk.js` | The villagers: how their parts, clothes and tools fit together, and how they move |
+| `js/clay.js`, `models/` | The sculpted things (people, hands, trees, grass, animals, fire logs), their soft material, the wind and the flames |
+| `js/sound.js`, `sound/` | The sounds of the village, placed on the map |
 | `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
-| `js/ui.js` | The logger, menus and rewards |
-| `js/store.js` | Saving, and account sync when it runs as a Claude artifact |
-| `js/content.js` | Names, villager lines, visitors, keepsakes |
+| `js/rooms.js` | The 18 session rooms, and how one is chosen from the words you use |
+| `js/scenes.js` | The camera and people in a session, the raids, the falling star |
+| `js/cast.js` | The big talking characters and their poses |
+| `js/music.js` | The tunes and the instruments that play them |
+| `js/story.js` | The story, the guided tour and the help |
+| `js/screens.js` | The building, journal and settings screens |
+| `js/book.js` | The icons and sections of the book of studies |
+| `js/fit.js` | Keeps text inside its box on every screen size |
+| `js/ui.js`, `js/play.js` | Menus and rewards; the clock, defence, music lists, accounts and rankings |
+| `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
+| `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
+| `js/voyage.js` | The harbour and raids on other villages |
+| `js/store.js`, `js/cloud.js` | Saving and sync; accounts, server-timed sessions, rankings |
+| `server/firestore.rules` | What each player may read and write |
+| `js/content.js`, `js/extra.js` | Names, villager lines, visitors, keepsakes, the witch's letters |
+| `tools/art/` | The Blender scripts that sculpt everything in `models/` (`pip install bpy numpy`, then for example `python3 folk.py` in that folder) |
+| `tools/sound/` | The script that cuts and packs the recordings |
 | `tools/simulate.js` | A bot that plays the game to check the pacing |
 
 To change how long the game lasts, edit `WEEKS` in `js/rules.js`: every price is worked out from it. After changing any file, bump `VERSION` in `sw.js` so installed copies update.
 
-To feed it from another tracker, call `G.addLog(state, logs, { k: 'workout', a: 'Push day', m: 60, f: 1, d: '2026-12-29' }, Date.now())`.
-
 ## Credits
 
-[three.js](https://threejs.org) (MIT), [Figtree](https://github.com/erikdkennedy/figtree) and [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) (SIL Open Font License). Licence texts are in `licences/`.
+[three.js](https://threejs.org) (MIT), [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0), [Figtree](https://github.com/erikdkennedy/figtree) and [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) (SIL Open Font License). Licence texts are in `licences/`. The recorded sounds are all public domain (CC0): who made each one is in [sound/CREDITS.md](sound/CREDITS.md).

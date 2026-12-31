@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Deedholm</title>
-<meta name="claude:search" content="Deedholm is a village-building game that doubles as a habit and workout tracker. A person logs workouts, study, side projects and paid work; each earns its own currency, which raises buildings, fits them out, researches a tech tree and welcomes settlers through seven ages. It shows a bright low-poly 3D island with day and night, seasons and villagers. Also known as a gamified fitness tracker, productivity game, city builder or idle village game.">
+<meta name="claude:search" content="Deedholm is a village-building game that doubles as a habit and workout tracker. A person starts a clock for workouts, study, side projects and paid work; each earns its own currency, which raises buildings, fits them out, researches a tech tree, hires defenders and welcomes settlers through seven ages. It shows a bright low-poly 3D island with day and night, seasons, villagers and evening raids by a witch's barbarians. Also known as a gamified fitness tracker, productivity game, city builder or idle village game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14303a">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Deedholm">
@@ -11,11 +11,13 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="stage"><canvas id="world" aria-label="Your village. Drag to look around, pinch to zoom, tap a building to open it."></canvas><div id="bubbles" aria-hidden="true"></div></div>
+<div id="stage"><canvas id="world" aria-label="Your village. Drag to look around, pinch to zoom, tap a building to open it."></canvas><div id="sites" aria-hidden="true"></div><div id="bubbles" aria-hidden="true"></div></div>
 
 <header id="hud">
   <div class="top">
     <button id="ageBtn" data-go="hearth"><b id="ageName">Ember Age</b><span class="bar"><i id="ageBar"></i></span><small id="fireText">Hearth lit</small></button>
+    <span id="tod" class="chipd" aria-label="Time here"></span>
+    <button class="round" id="ranksBtn" data-go="ranks" aria-label="Rankings" hidden><svg><use href="#i-cup"/></svg></button>
     <button class="round" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
   <div id="purse"></div>
@@ -26,17 +28,25 @@
 <div id="hint" hidden></div>
 <div id="timer" hidden></div>
 
-<section id="sheet" hidden aria-live="off"><div class="grab" data-act="close"></div><header><h2 id="sheetTitle"></h2><button class="round" data-act="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header><nav id="tabs" hidden></nav><div id="body"></div></section>
+<section id="sheet" hidden aria-live="off"><div class="grab" data-act="close"></div><header><h2 id="sheetTitle"></h2><button class="round" id="helpBtn" data-act="help" aria-label="Explain this screen"><svg><use href="#i-help"/></svg></button><button class="round" data-act="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header><nav id="tabs" hidden></nav><div id="body"></div></section>
 
 <nav id="nav">
   <button data-go="today"><svg><use href="#i-scroll"/></svg>Today<em id="bToday" hidden></em></button>
   <button data-go="build"><svg><use href="#i-hammer"/></svg>Build<em id="bBuild" hidden></em></button>
-  <button data-go="log" class="big" aria-label="Log a deed"><svg><use href="#i-plus"/></svg><span>Log</span></button>
+  <button data-go="start" class="big" aria-label="Start a session"><svg><use href="#i-play"/></svg><span>Start</span></button>
   <button data-go="research"><svg><use href="#i-tree"/></svg>Research<em id="bResearch" hidden></em></button>
   <button data-go="journal"><svg><use href="#i-book"/></svg>Journal</button>
 </nav>
 
 <div id="placeBar" hidden></div>
+<div id="visit" hidden></div>
+<div id="raid" hidden></div>
+<section id="ses" hidden aria-label="Session clock"></section>
+<div id="dim" hidden></div>
+<div id="coach" hidden role="status"></div>
+<div id="arrow" hidden aria-hidden="true"><svg viewBox="0 0 56 68"><path d="M18 3h20a4 4 0 0 1 4 4v26h8c4 0 5 4 3 7L31 65c-2 2-4 2-6 0L3 40c-2-3-1-7 3-7h8V7a4 4 0 0 1 4-4z"/></svg></div>
+<div id="story" hidden></div>
+<div id="flash" aria-hidden="true"></div>
 <div id="modal" hidden></div>
 <div id="toasts" role="status"></div>
 <div id="boot"><h1>Deedholm</h1><p>Finding your village</p></div>
@@ -65,20 +75,52 @@
 <symbol id="i-face" viewBox="0 0 24 24"><path d="M12 2.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3.500 21.500c.3-5.500 3.500-8.300 8.500-8.300s8.200 2.800 8.500 8.300z"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2.500 0h5V7a2.500 2.500 0 0 0-5 0z"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 1.800l3.100 6.700 7.200.9-5.300 5 1.400 7.200L12 18l-6.400 3.600L7 14.400l-5.300-5 7.200-.9z"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M9.300 19.500L2.500 12.700l2.300-2.300 4.500 4.500L19.200 5l2.300 2.300z"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M8 4.500a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600zM16 4.500a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600zM8 10.200a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600zM16 10.200a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600zM8 15.900a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600zM16 15.900a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600z"/></symbol><symbol id="i-panel" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm.5 2.500v13h7v-13zm9.500 1.500v2h3.500V7zm0 4v2h3.500v-2zm0 4v2h3.500v-2z" fill-rule="evenodd"/></symbol><symbol id="i-room" viewBox="0 0 24 24"><path d="M3 3h18v18H3zm2.500 2.500V15h13V5.500zM8 7.500h3.500v4.500H8zm6 5h2.500V15H14z" fill-rule="evenodd"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M9.300 19.500L2.500 12.700l2.300-2.300 4.500 4.500L19.200 5l2.300 2.300z"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 3v4h13v3H7v4L1.500 8.500zM17 10.500V14l5.500 1.500L17 21v-4H4v-3h13z"/></symbol>
 <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 1l4 4.500h-2.500v5h5V8L23 12l-4.500 4v-2.500h-5v5H16L12 23l-4-4.500h2.500v-5h-5V16L1 12l4.500-4v2.500h5v-5H8z"/></symbol>
 <symbol id="i-turn" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.700 5.800l2.900.8A5 5 0 1 0 12 7v3L6 5.500 12 1z"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 2.500L1.500 12H5v9.500h5.500V15h3v6.500H19V12h3.500z"/></symbol>
 <symbol id="i-rest" viewBox="0 0 24 24"><path d="M14 2.500A9.800 9.800 0 1 0 21.500 16 8.500 8.500 0 0 1 14 2.500z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4 5.400L5.400 4l2.800 2.800-1.400 1.400zM15.800 17.200l1.400-1.400L20 18.600 18.600 20zM4 18.600l2.800-2.800 1.400 1.400L5.400 20zM15.800 6.800L18.600 4 20 5.400l-2.800 2.800z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.500l9 3v7c0 5.500-3.700 9.300-9 11-5.300-1.700-9-5.500-9-11v-7zm0 3.200v14.500c3.600-1.500 6-4.100 6-7.700V6.700z"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 2h12v2h4v3c0 3-2 5-4.500 5.300A6 6 0 0 1 13.500 16v2.500H17V22H7v-3.500h3.500V16a6 6 0 0 1-4-3.700C4 12 2 10 2 7V4h4zm0 4H4v1c0 1.500.8 2.600 2 3zm12 0v4c1.200-.4 2-1.500 2-3V6z"/></symbol>
+<symbol id="i-sail" viewBox="0 0 24 24"><path d="M11 1.500v15H3.500C5 9.500 8 5 11 1.500zM12.800 4c4 2.500 6.700 7 7.200 12.500h-7.200zM1.500 18h21c-1 2.800-3.200 4.500-6.500 4.500H8c-3.300 0-5.500-1.700-6.500-4.500z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><path d="M12 2.500c3.800 0 6.500 2.300 6.500 5.600 0 2.500-1.400 3.800-3 5-1.300.9-1.900 1.500-1.900 3h-3.300c0-2.900 1.200-4 2.800-5.200 1.200-.9 1.900-1.500 1.900-2.700 0-1.500-1.200-2.500-3-2.500-1.900 0-3.200 1.100-3.400 3L5.300 8.200c.4-3.500 3-5.700 6.700-5.700zM10.200 18h3.600v3.600h-3.600z"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M8 4l13-2.500V16a3.500 3 0 1 1-3-3V7L11 8.300V19a3.500 3 0 1 1-3-3z"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M8 4l13-2.500V12l-3-3V7l-3 .5L8 4.500zM3.400 2L22 20.600 20.600 22 11 12.400V19a3.500 3 0 1 1-3-3V9.400L2 3.400z"/></symbol>
 </defs></svg>
 <script src="lib/three.min.js"></script>
 <script src="js/content.js"></script>
+<script src="js/extra.js"></script>
+<script src="js/data.js"></script>
 <script src="js/rules.js"></script>
+<script src="models/folk.js"></script>
+<script src="models/big.js"></script>
+<script src="models/beasts.js"></script>
+<script src="models/land.js"></script>
+<script src="js/clay.js"></script>
+<script src="js/trees.js"></script>
 <script src="js/models.js"></script>
+<script src="js/folk.js"></script>
 <script src="js/world.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/music.js"></script>
+<script src="js/fit.js"></script>
 <script src="js/store.js"></script>
+<script src="js/config.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/story.js"></script>
+<script src="js/book.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/journal.js"></script>
+<script src="js/play.js"></script>
+<script src="js/voyage.js"></script>
 </body>
 </html>

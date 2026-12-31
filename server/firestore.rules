@@ -1,0 +1,87 @@
+rules_version = '2';
+// Deedholm security rules. Paste all of this into Firebase: Firestore Database, Rules, then Publish.
+// Every player can write only their own documents, and ranking points can only come from time the server measured.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function mine(uid) { return request.auth != null && request.auth.uid == uid; }
+    function now() { return request.time.toMillis(); }
+    function stretch(k) { return {'workout': 10800000, 'study': 7200000, 'project': 7200000, 'work': 18000000}[k]; }
+    function rate(k) { return {'workout': 20, 'study': 12, 'project': 12, 'work': 6}[k]; }
+
+    // The village itself: private to its owner.
+    match /saves/{uid} {
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['rev', 'data', 'at'])
+        && request.resource.data.rev is int && request.resource.data.data is string && request.resource.data.data.size() < 500000;
+      match /logs/{month} {
+        allow read, delete: if mine(uid);
+        allow create, update: if mine(uid) && month.matches('^[0-9]{4}-[0-9]{2}$') && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+      }
+    }
+
+    // One running session per player. Start and check-in times are the server's own clock, so they cannot be made up.
+    function gap(o) { return !o.run ? 0 : (now() - o.at.toMillis() < stretch(o.k) ? now() - o.at.toMillis() : stretch(o.k)); }
+    match /sessions/{uid} {
+      function shape(d) {
+        return d.keys().hasOnly(['id', 'k', 'at', 'acc', 'run', 'st']) && d.id is string && d.id.size() < 24
+          && d.k in ['workout', 'study', 'project', 'work'] && d.at == request.time && d.acc is int && d.run is bool && d.st in ['on', 'done'];
+      }
+      function starting(d) { return d.acc == 0 && d.run == true && d.st == 'on'; }
+      function carryOn(o, d) { return o.st == 'on' && d.id == o.id && d.k == o.k && d.acc >= o.acc && d.acc <= o.acc + gap(o); }
+      allow read, delete: if mine(uid);
+      allow create: if mine(uid) && shape(request.resource.data) && starting(request.resource.data);
+      allow update: if mine(uid) && shape(request.resource.data) && (starting(request.resource.data) || carryOn(resource.data, request.resource.data));
+    }
+
+    // Village names are unique: the document id is the name in lower case without spaces, so a second player cannot create it.
+    match /names/{key} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+        && key.size() >= 3 && key.size() <= 20 && getAfter(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.key == key;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/ranks/$(request.auth.uid)) || getAfter(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.key != key);
+    }
+
+    // "We raided you" notes. One a day from each player, under their real village name; only the owner can read or clear them.
+    match /mail/{uid}/in/{id} {
+      allow read, delete: if mine(uid);
+      allow create: if request.auth != null && request.auth.uid != uid && request.resource.data.keys().hasOnly(['from', 'name', 'win', 'day', 'at'])
+        && request.resource.data.from == request.auth.uid && request.resource.data.day == int(now() / 86400000) && id == request.auth.uid + '_' + string(request.resource.data.day)
+        && request.resource.data.win is bool && request.resource.data.at == request.time && exists(/databases/$(database)/documents/ranks/$(uid))
+        && request.resource.data.name == get(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.name;
+    }
+
+    // What other players see. Signed-in players can read it; only you can change yours, and never your points directly.
+    match /ranks/{uid} {
+      function today() { return int(now() / 86400000); }
+      function week() { return int((today() + 3) / 7); }
+      function face(d) {
+        return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'bench', 'squat', 'dead', 'at'])
+          && d.name is string && d.name.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{1,18}[\\p{L}\\p{N}]$') && d.key == d.name.lower().replace('[ _-]', '')
+          && getAfter(/databases/$(database)/documents/names/$(d.key)).data.uid == uid
+          && d.age is int && d.age >= 1 && d.age <= 7 && d.prog is int && d.prog >= 0 && d.prog <= 1000 && d.snap is string && d.snap.size() < 16000
+          && d.bench is int && d.bench >= 0 && d.bench <= 360 && d.squat is int && d.squat >= 0 && d.squat <= 500 && d.dead is int && d.dead >= 0 && d.dead <= 520
+          && d.hide is bool && d.at == request.time;
+      }
+      function oldNameFreed(o, d) { return o.key == d.key || !existsAfter(/databases/$(database)/documents/names/$(o.key)); }
+      function zero(d) { return d.total == 0 && d.day == 0 && d.week == 0 && d.dk == 0 && d.wk == 0 && d.wkey == 0 && d.ses == 0; }
+      function same(o, d) { return d.total == o.total && d.day == o.day && d.week == o.week && d.dk == o.dk && d.wk == o.wk && d.wkey == o.wkey && d.ses == o.ses; }
+      // Points: only in the same write that closes a running session, at most what the measured time is worth, at most 900 a day.
+      function earned(o, d) {
+        let b = get(/databases/$(database)/documents/sessions/$(uid)).data;
+        let a = getAfter(/databases/$(database)/documents/sessions/$(uid)).data;
+        let p = d.total - o.total;
+        return b.st == 'on' && a.st == 'done' && a.id == b.id && p is int && p >= 0 && p * 600000 <= a.acc * rate(a.k)
+          && d.dk == today() && d.day == (o.dk == today() ? o.day : 0) + p && d.day <= 900
+          && d.wk == week() && d.week == (o.wk == week() ? o.week : 0) + p && d.wkey == week() * 1000000 + d.week && d.ses == o.ses + 1;
+      }
+      allow read: if request.auth != null;
+      allow create: if mine(uid) && face(request.resource.data) && zero(request.resource.data);
+      allow update: if mine(uid) && face(request.resource.data) && oldNameFreed(resource.data, request.resource.data)
+        && (same(resource.data, request.resource.data) || earned(resource.data, request.resource.data));
+      allow delete: if mine(uid);
+    }
+  }
+}

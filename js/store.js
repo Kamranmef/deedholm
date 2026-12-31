@@ -1,34 +1,41 @@
-/* Deedholm storage. Keeps a copy in this browser, and, when the page runs inside Claude, syncs a private copy to the person's account.
+/* Deedholm storage. Always keeps a copy in this browser; when a place to sync is linked (an account, or Claude), keeps that up to date too.
    The village is one document; deeds are grouped by month so two devices can both add to them safely. */
 (function () {
 'use strict';
-const KEY = 'deedholm.v1', St = { mode: 'local', status: 'saved', onRemote: () => {}, onStatus: () => {} };
+const KEY = window.DEEDHOLM_KEY || 'deedholm.v1', St = { mode: 'local', status: 'saved', onRemote: () => {}, onStatus: () => {} };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const plain = v => JSON.parse(JSON.stringify(v)), month = l => l.d.slice(0, 7);
-let col = null, months = null, timer = 0, busy = false, again = false, S = null, logs = [], dirtyState = false; const dirty = new Set(), say = s => { St.status = s; St.onStatus(s); };
+let at = null, timer = 0, busy = false, again = false, S = null, logs = [], dirtyState = false; const dirty = new Set(), say = s => { St.status = s; St.onStatus(s); };
 St.draft = d => d === undefined ? read(KEY + '.draft') : write(KEY + '.draft', d);
-St.local = () => { const v = read(KEY); return v && v.S ? v : null; };
+St.local = () => { const v = read(KEY); return v && v.S ? v : null; }; St.keep = (k, v) => v === undefined ? read(KEY + '.' + k) : write(KEY + '.' + k, v);
+St.forget = () => { S = null; try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.draft'); } catch (e) { } };
 /* union of two lists of deeds; the newer edit of the same deed wins */
 St.merge = (a, b) => { const m = new Map(a.map(l => [l.id, l])); let changed = false; for (const l of b) { const o = m.get(l.id); if (!o || (l.u || 0) > (o.u || 0)) { m.set(l.id, l); changed = true; } } return { list: [...m.values()].sort((x, y) => x.t - y.t), changed }; };
-St.save = function (state, list, touched) { S = state; logs = list; S.rev++; dirtyState = true; for (const l of touched || []) dirty.add(month(l)); if (!write(KEY, { S, logs }) && !col) say('full'); if (col) { say('saving'); clearTimeout(timer); timer = setTimeout(flush, 700); } };
+St.save = function (state, list, touched) { S = state; logs = list; S.rev++; dirtyState = true; for (const l of touched || []) dirty.add(month(l)); if (!write(KEY, { S, logs }) && !at) say('full'); if (at) { say('saving'); if (!timer) timer = setTimeout(flush, at.delay); } };
 async function flush() {
-  if (!col) return; if (busy) { again = true; return; } busy = true;
-  try { if (dirtyState) { dirtyState = false; await col.doc('village').set(plain(S)); } for (const m of [...dirty]) { dirty.delete(m); const o = {}; for (const l of logs) if (month(l) === m) o[l.id] = l; try { await months.doc(m).set(plain({ logs: o })); } catch (e) { dirty.add(m); throw e; } } say('saved'); }
-  catch (e) { dirtyState = true; say('offline'); clearTimeout(timer); if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) timer = setTimeout(flush, 15000 + Math.random() * 5000); }
+  clearTimeout(timer); timer = 0; if (!at || !S) return; if (St.hold) { timer = setTimeout(flush, 1000); return; } if (busy) { again = true; return; } busy = true;
+  try { if (dirtyState) { dirtyState = false; await at.saveVillage(plain(S)); } for (const m of [...dirty]) { dirty.delete(m); const o = {}; for (const l of logs) if (month(l) === m) o[l.id] = l; try { await at.saveMonth(m, plain(o)); } catch (e) { dirty.add(m); throw e; } } say('saved'); }
+  catch (e) { dirtyState = true; say('offline'); if (!e || !/invalid|denied/.test(e.code || '')) timer = setTimeout(flush, 15000 + Math.random() * 5000); }
   busy = false; if (again) { again = false; flush(); }
 }
-/* Resolves with {state, logs} from the account, or null when there is no account storage here. */
-St.connect = async function (current) {
-  if (!window.claude || !window.claude.use) return null; let db, user;
-  try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (e) { return null; } if (!db || !user) return null; const id = await user.id(); if (!id) return null;
-  const c = db.collection('data/users/' + id), m = db.collection('data/users/' + id + '/lists/deeds'); say('saving'); let first = true, village, deeds, done; const got = new Promise(r => { done = r; }), list = s => s.docs.flatMap(d => Object.values((d.data() || {}).logs || {}));
-  const ready = () => { if (first && village !== undefined && deeds !== undefined) { first = false; clearTimeout(t); col = c; months = m; St.mode = 'account'; say('saved'); done({ state: village, logs: deeds }); } }, t = setTimeout(() => { if (first) say('offline'); done(null); }, 10000);
-  c.doc('village').onSnapshot(s => { if (s.metadata.fromCache) return; const v = s.exists ? plain(s.data()) : null; if (first) { village = v; ready(); } else if (v && !s.metadata.hasPendingWrites) St.onRemote({ state: v }); }, () => { say('offline'); done(null); });
-  m.onSnapshot(s => { if (s.metadata.fromCache) return; const l = plain(list(s)); if (first) { deeds = l; ready(); } else if (!s.metadata.hasPendingWrites) St.onRemote({ logs: l }); }, () => { say('offline'); done(null); });
-  const r = await got; if (first) { /* answered too late: keep playing locally, and hand the account copy over when it arrives */ got.late = true; const wait = setInterval(() => { if (village !== undefined && deeds !== undefined) { clearInterval(wait); first = false; col = c; months = m; St.mode = 'account'; say('saved'); St.onRemote({ state: village, logs: deeds, late: true }); } }, 1000); } return r;
+St.flush = flush;
+/* p: {watchVillage(cb, err), watchDeeds(cb, err), saveVillage(state), saveMonth(month, deeds), delay, mode}.
+   Resolves with {state, logs} once the other side has answered in full, or null if it does not within ten seconds. */
+St.link = function (p) {
+  let first = true, village, deeds; const stops = []; say('saving'); return new Promise(done => {
+    const t = setTimeout(() => { if (first) say('offline'); done(null); }, 10000), ready = () => { if (!first || village === undefined || deeds === undefined) return; first = false; const late = St.gaveUp; clearTimeout(t); at = p; St.hold = true; St.mode = p.mode; say('saved'); const r = { state: village, logs: deeds }; done(r); if (late) St.onRemote({ ...r, late: true }); };
+    setTimeout(() => { if (first) St.gaveUp = true; }, 10050); const fail = () => { say('offline'); done(null); };
+    stops.push(p.watchVillage(v => { if (first) { village = v; ready(); } else if (v) St.onRemote({ state: v }); }, fail), p.watchDeeds(l => { if (first) { deeds = l; ready(); } else St.onRemote({ logs: l }); }, fail)); St.unlink = () => { stops.forEach(f => f && f()); at = null; St.mode = 'local'; };
+  });
+};
+St.unlink = () => { };
+/* inside Claude the person's own private storage is used */
+St.connect = async function () {
+  if (!window.claude || !window.claude.use) return null; let db, user; try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (e) { return null; } if (!db || !user) return null; const id = await user.id(); if (!id) return null; const c = db.collection('data/users/' + id), m = db.collection('data/users/' + id + '/lists/deeds');
+  return St.link({ mode: 'claude', delay: 700, saveVillage: s => c.doc('village').set(s), saveMonth: (k, o) => m.doc(k).set({ logs: o }), watchVillage: (f, e) => c.doc('village').onSnapshot(s => { if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) f(s.exists ? plain(s.data()) : null); }, e), watchDeeds: (f, e) => m.onSnapshot(s => { if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) f(plain(s.docs.flatMap(d => Object.values((d.data() || {}).logs || {})))); }, e) });
 };
 St.markAll = l => { for (const x of l) dirty.add(month(x)); };
 St.file = async function (name, text, type) { if (window.claude && window.claude.use) { const d = await window.claude.use('downloads'); if (!d) return 'no'; try { await d.save({ filename: name, data: new Blob([text], { type }) }); return 'ok'; } catch (e) { return 'declined'; } } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return 'ok'; };
-addEventListener('pagehide', () => { if (S) write(KEY, { S, logs }); });
+addEventListener('pagehide', () => { if (S) { write(KEY, { S, logs }); flush(); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && (dirtyState || dirty.size)) flush(); });
 window.Store = St;
 })();
