@@ -52,7 +52,7 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 
 ## Accounts and rankings
 
-These are optional and need a free Firebase project: follow [SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md). Players then get the same village on every device, a unique village name, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Without it, each village is saved in its own browser, with a backup in Settings.
+On the live site, press the cup at the top to make an account. You can also play without one: the village is then saved in your browser, with a backup in Settings. With an account players get the same village on every device, a unique village name, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Accounts run on Firebase. For your own copy of the game, make your own free project ([SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)) or empty `js/config.js`.
 
 ## Put it on your phone
 
