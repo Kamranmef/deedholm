@@ -81,7 +81,7 @@ X.raid = function (o, done) {
     if (k) { flyTo(u, t, k, d, u.side); if (k === 'ball') { star(u.x + Math.sin(u.ry) * .4, .42, u.z + Math.cos(u.ry) * .4, 7, ['#e8e4da', '#b8b4aa'], 1.4, { g: -.6, life: .6, s: .9 }); u.kx -= Math.sin(u.ry) * .5; u.kz -= Math.cos(u.ry) * .5; snd('thump', .2); } else snd(k === 'arrow' ? 'twang' : 'whoosh', .1); return; }
     if (u.K.splash) { const x = u.x + Math.sin(u.ry) * u.K.r * .8, z = u.z + Math.cos(u.ry) * u.K.r * .8; ring(x, z, u.K.splash, '#fff2cf', .35); star(x, .08, z, 6, ['#d8cdb4', '#b8ab90'], 1.8, { life: .4 }); splash(x, z, u.K.splash, d, u.side, 2); if (t.house || t.stake) hurt(t, d, u.x, u.z, u.side); snd('slam', .2); if (u.K.hp > 200) jolt(); return; }
     hurt(t, d * (u.leapt === 2 ? 1.7 : 1), u.x, u.z, u.side, u.leapt === 2 ? 1.8 : .7); if (u.leapt === 2) u.leapt = 1; snd(t.k === 'shield' || u.k === 'shield' || u.k === 'militia' ? 'clank' : 'whack', .08); };
-  const jolt = () => { if (!W.calm.matches && o.shake) o.shake(); };
+  const jolt = () => { if (!Move.calm.matches && o.shake) o.shake(); };
 
   /* ---------- Your part ---------- */
   const foes = () => live(mine ? A : U), ours = () => (mine ? U : A), thick = () => { let b = null, bn = -1; for (const f of foes()) { const n = foes().filter(e => Math.hypot(e.x - f.x, e.z - f.z) < 1.3).length + rnd() * .5; if (n > bn) { bn = n; b = f; } } return b || front; };

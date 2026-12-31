@@ -49,6 +49,7 @@ You are holding other people's email addresses, so tell players that, and delete
 
 - A session's start and every check-in carry the server's own time. The rules refuse to pay for more time than really passed.
 - Points can only go up in the same step that closes a running session, once, at a fixed rate, up to 900 a day.
+- What a player did on the clock before making an account counts once, up to 1,000 points. The server did not see that time, so this part runs on trust, and the limit keeps it fair.
 - A name is stored in lower case without spaces, so "Oak Moor" and "oakmoor" count as the same name.
 - Nobody can prove that a player with the clock running is really studying. The clock asks "Still going?" on long sessions, and stops if nobody answers.
 - Lifts are typed in by each player, so that board runs on trust. The rules only refuse numbers beyond the world records. Players can switch theirs off.

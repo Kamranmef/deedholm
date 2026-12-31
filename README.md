@@ -58,7 +58,7 @@ On the live site, press the cup at the top to make an account. You can also play
 
 ## Put it on your phone
 
-Open the site. In Chrome on Android choose Install app or Add to Home screen from the menu. In Safari on iPhone use Share, then Add to Home Screen. Chrome and Edge on a computer show an install button in the address bar.
+Open the site. In Chrome on Android choose Install app or Add to Home screen from the menu. In Safari on iPhone use Share, then Add to Home Screen. Chrome and Edge on a computer show an install button in the address bar. Firefox on Windows (143 or newer) has a web apps button in the address bar: choose Add to taskbar.
 
 To host your own copy, push this folder to a GitHub repository, open Settings, Pages, and deploy the `main` branch from the root folder. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
 

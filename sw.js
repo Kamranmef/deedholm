@@ -1,7 +1,7 @@
 /* Makes the installed app work with no connection. Bump VERSION when you change any file. */
-const VERSION = 'deedholm-3.3.1';
+const VERSION = 'deedholm-3.4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'fonts/grenze.woff2', 'fonts/figtree.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'lib/three.min.js',
-  ...['content', 'extra', 'data', 'rules', 'clay', 'trees', 'models', 'folk', 'world', 'rooms', 'scenes', 'battle', 'cast', 'sound', 'music', 'fit', 'store', 'config', 'cloud', 'story', 'book', 'ui', 'screens', 'panels', 'journal', 'play', 'voyage'].map(f => `js/${f}.js`),
+  ...['move', 'content', 'extra', 'data', 'rules', 'clay', 'trees', 'models', 'folk', 'world', 'rooms', 'scenes', 'battle', 'cast', 'sound', 'music', 'fit', 'store', 'config', 'cloud', 'story', 'book', 'ui', 'screens', 'panels', 'journal', 'play', 'voyage'].map(f => `js/${f}.js`),
   ...['folk', 'land', 'big', 'beasts'].map(f => `models/${f}.js`), 'sound/voices.js', 'sound/place.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k.startsWith('deedholm-')).map(k => caches.delete(k)))).then(() => self.clients.claim())));

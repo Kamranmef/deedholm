@@ -58,7 +58,7 @@ service cloud.firestore {
       function today() { return int(now() / 86400000); }
       function week() { return int((today() + 3) / 7); }
       function face(d) {
-        return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'bench', 'squat', 'dead', 'at'])
+        return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'early', 'bench', 'squat', 'dead', 'at'])
           && d.name is string && d.name.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{1,18}[\\p{L}\\p{N}]$') && d.key == d.name.lower().replace('[ _-]', '')
           && getAfter(/databases/$(database)/documents/names/$(d.key)).data.uid == uid
           && d.age is int && d.age >= 1 && d.age <= 7 && d.prog is int && d.prog >= 0 && d.prog <= 1000 && d.snap is string && d.snap.size() < 16000
@@ -66,21 +66,29 @@ service cloud.firestore {
           && d.hide is bool && d.at == request.time;
       }
       function oldNameFreed(o, d) { return o.key == d.key || !existsAfter(/databases/$(database)/documents/names/$(o.key)); }
-      function zero(d) { return d.total == 0 && d.day == 0 && d.week == 0 && d.dk == 0 && d.wk == 0 && d.wkey == 0 && d.ses == 0; }
-      function same(o, d) { return d.total == o.total && d.day == o.day && d.week == o.week && d.dk == o.dk && d.wk == o.wk && d.wkey == o.wkey && d.ses == o.ses; }
+      function zero(d) { return !('early' in d) && d.total == 0 && d.day == 0 && d.week == 0 && d.dk == 0 && d.wk == 0 && d.wkey == 0 && d.ses == 0; }
+      function keepsEarly(o, d) { return d.get('early', -1) == o.get('early', -1); }
+      function same(o, d) { return keepsEarly(o, d) && d.total == o.total && d.day == o.day && d.week == o.week && d.dk == o.dk && d.wk == o.wk && d.wkey == o.wkey && d.ses == o.ses; }
       // Points: only in the same write that closes a running session, at most what the measured time is worth, at most 900 a day.
       function earned(o, d) {
         let b = get(/databases/$(database)/documents/sessions/$(uid)).data;
         let a = getAfter(/databases/$(database)/documents/sessions/$(uid)).data;
         let p = d.total - o.total;
-        return b.st == 'on' && a.st == 'done' && a.id == b.id && p is int && p >= 0 && p * 600000 <= a.acc * rate(a.k)
+        return keepsEarly(o, d) && b.st == 'on' && a.st == 'done' && a.id == b.id && p is int && p >= 0 && p * 600000 <= a.acc * rate(a.k)
           && d.dk == today() && d.day == (o.dk == today() ? o.day : 0) + p && d.day <= 900
           && d.wk == week() && d.week == (o.wk == week() ? o.week : 0) + p && d.wkey == week() * 1000000 + d.week && d.ses == o.ses + 1;
+      }
+      // Time from before the account existed: the server did not see it, so it counts once for each account, up to 1000 points.
+      function before(o, d) {
+        let p = d.total - o.total;
+        let w = o.wk == week() ? o.week : 0;
+        return !('early' in o) && d.early is int && d.early == p && p > 0 && p <= 1000 && d.day == o.day && d.dk == o.dk && d.ses == o.ses
+          && d.wk == week() && d.week is int && d.week >= w && d.week <= w + p && d.wkey == week() * 1000000 + d.week;
       }
       allow read: if request.auth != null;
       allow create: if mine(uid) && face(request.resource.data) && zero(request.resource.data);
       allow update: if mine(uid) && face(request.resource.data) && oldNameFreed(resource.data, request.resource.data)
-        && (same(resource.data, request.resource.data) || earned(resource.data, request.resource.data));
+        && (same(resource.data, request.resource.data) || earned(resource.data, request.resource.data) || before(resource.data, request.resource.data));
       allow delete: if mine(uid);
     }
   }

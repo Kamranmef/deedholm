@@ -64,14 +64,14 @@ const TIPS = {
   research: ['Research', 'Pick a section, choose a study and pour Insight into it. When it is full, the scholars get to work, one study at a time. The red seal is the way to the next age.'],
   journal: ['Journal', 'Everything you have done. Gym has a graph for each exercise, Study a calendar in your subject colours, Projects your notes, and Pay what you earned each month. Tap an old session to correct its details.'],
   hearth: ['The next age', 'Each age needs offerings of all four currencies, so every kind of session matters. You can give a little at a time.'],
-  ranks: ['Rankings', 'Only time measured by the server counts here, so nobody can type their way to the top. Workouts earn 2 points a minute, study and projects 1.2, paid work 0.6, up to 900 a day. The Workout page compares best bench, squat and deadlift, and those run on trust. Tap a village to go and look round it.'],
+  ranks: ['Rankings', 'Points come from time the server measured, so nobody can type their way to the top. What you did on the clock before you joined counts once, up to 1,000 points. Workouts earn 2 points a minute, study and projects 1.2, paid work 0.6, up to 900 a day. The Workout page compares best bench, squat and deadlift, and those run on trust. Tap a village to go and look round it.'],
   barter: ['Barter', 'For lopsided weeks. The rate is poor on purpose, and improves as the market does.']
 };
 const TIPFOR = { start: 'start', today: 'today', build: 'build', research: 'research', journal: 'journal', hearth: 'hearth', ranks: 'ranks', sail: 'sail' };
 
 /* ---------- Running it ---------- */
 const Story = window.Story = { FACE, TIPS, active: false, lock: null }; let run = null, typing = 0; const $q = s => document.querySelector(s), WHO = window.Cast && Cast.names || {}, name = w => WHO[w] || { burdock: 'Burdock', wren: 'Wren', grizel: 'Grizel Sloe', gorm: 'Gorm' }[w];
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), VOICE = { grizel: 'hiss', gorm: 'talkg', wren: 'talkw', burdock: 'talk' }, EVIL = { grizel: 'witch', gorm: 'gorm' };
+const calm = Move.still, VOICE = { grizel: 'hiss', gorm: 'talkg', wren: 'talkw', burdock: 'talk' }, EVIL = { grizel: 'witch', gorm: 'gorm' };
 function type(el, text, voice, end) { clearInterval(typing); el.dataset.full = text; if (calm.matches) { el.textContent = text; typing = 0; end && end(); return; } let i = 0; el.textContent = ''; const step = () => { i = Math.min(text.length, i + 2); el.textContent = text.slice(0, i); if (i % 6 === 0 && voice && UI.S.opts.sound) Music.fx(VOICE[voice] || 'talk'); if (i >= text.length) { clearInterval(typing); typing = 0; end && end(); } }; typing = setInterval(step, 26); }
 /* the character on the left or right: a canvas that swaps between the still frames of a pose */
 const Actor = { who: '', el: null, f: null, t: 0,
