@@ -179,7 +179,7 @@ function helpAlong(S, ms, now) { if (S.voy && S.voy.at) S.voy.at.t1 = Math.max(n
 
 /* ---------- The session clock: time is measured, never typed in ----------
    A session pays for time up to the last "still going" tap plus one stretch, so a forgotten clock cannot run all night. */
-const STRETCH = { workout: 3 * H, study: 2 * H, project: 2 * H, work: 5 * H }, SES_MIN = 5;
+const STRETCH = { workout: 4 * H, study: 4 * H, project: 4 * H, work: 8 * H }, SES_MIN = 5;
 /* pom: {f, r, l} minutes of focus, short rest, long rest; ph is f (focus), r (resting) or w (rested, waiting for you); blk is the time on the clock when this focus began */
 function sesStart(S, k, a, now, o) { o = o || {}; S.ses = { id: now.toString(36), k, a, g: o.g || '', n: '', t0: now, at: now, acc: 0, run: 1 }; if (o.pom) S.ses.pom = { ...o.pom, ph: 'f', n: 0, blk: 0, t1: 0 }; return S.ses; }
 const pomLeft = s => s.pom && s.pom.ph === 'f' ? Math.max(0, s.pom.blk + s.pom.f * MIN - s.acc) : Infinity;
@@ -205,13 +205,15 @@ function rhythm(logs, now) { // consecutive steady weeks; a quiet week halves it
   for (let w = ws[0]; w < cur; w = addDays(w, 7)) r = days[w] && days[w].size >= 3 ? Math.min(10, r + 1) : Math.floor(r / 2);
   if (days[cur] && days[cur].size >= 3) r = Math.min(10, r + 1); return r;
 }
-const FOCUS = [1, 1, 1], DAY_FULL = { workout: 180, study: 480, project: 480, work: 600 }; // how it felt is for your journal; it does not change the pay
-function baseFor(S, logs, d) { // points before bonuses, with gentle tapers
-  const rate = WEEKLY / S.targets[d.k], wk = weekKey(fromKey(d.d)), others = paid(logs).filter(l => l.k === d.k && l.id !== d.id);
-  let mins = d.m; { const was = others.filter(l => l.d === d.d).reduce((s, l) => s + l.m, 0), full = Math.max(0, Math.min(mins, DAY_FULL[d.k] - was)); mins = full + (mins - full) * .25; }
-  const raw = mins * rate * FOCUS[d.f], sofar = others.filter(l => weekKey(fromKey(l.d)) === wk).reduce((s, l) => s + l.b, 0), room = Math.max(0, WEEKLY * 1.5 - sofar), full = Math.min(raw, room);
-  return full + (raw - full) * .4;
+const DAY_FULL = { workout: 240, study: 600, project: 600, work: 720 }; // how it felt is for your journal; it does not change the pay
+/* An hour is worth the same to everybody: a full week's pay (700) shared over the hours in KINDS. The targets a player sets are only a mark on their own bars and change no pay.
+   GOAL: minutes in a week that bring the weekly reward, also the same for everybody */
+const rateOf = k => WEEKLY / KINDS[k].target, GOAL = { workout: 180, study: 300, project: 180, work: 300 };
+function baseFor(S, logs, d) { // points before bonuses: the same for every hour, except that a day has an end
+  return (d.m - tired(logs, d) * .75) * rateOf(d.k);
 }
+/* minutes beyond a very long day (DAY_FULL) pay a quarter */
+function tired(logs, d) { const was = paid(logs).filter(l => l.k === d.k && l.id !== d.id && l.d === d.d).reduce((s, l) => s + l.m, 0); return Math.max(0, Math.min(d.m, was + d.m - DAY_FULL[d.k])); }
 function bonuses(S, logs, d, now) {
   const m = mods(S), cur = KINDS[d.k].cur, kinds = new Set(paid(logs).filter(l => l.d === d.d && l.id !== d.id).map(l => l.k)); kinds.add(d.k);
   const p = []; if (m.cur[cur] > 0) p.push(['Village', m.cur[cur]]); if (kinds.size > 1) p.push([kinds.size + ' kinds today', m.variety * (kinds.size - 1)]);
@@ -267,22 +269,29 @@ const NOTICES = [
   { id: 'long', g: 1, c: null, t: 'Finish a session of 45 minutes or more', k: D => D.logs.some(l => l.m >= 45) },
   { id: 'build', g: 2, c: 'brawn', t: 'Raise or improve a building', k: D => D.S.today.built > 0 },
   { id: 'settle', g: 2, c: 'coin', t: 'Welcome a settler or an animal', k: D => D.S.today.settled > 0 },
-  { id: 'pour', g: 2, c: 'insight', t: 'Pour Insight into research', k: D => D.S.today.poured > 0 },
+  { id: 'pour', g: 2, c: 'insight', t: 'Start a new study', k: D => D.S.today.poured > 0 },
   { id: 'feast', g: 2, c: 'craft', t: 'Hold a feast at the Hearth', k: D => D.S.today.feast > 0 },
   { id: 'visit', g: 2, c: 'coin', t: 'Hear out today\u2019s visitor', k: D => D.S.visit && D.S.visit.done }
 ];
 const NOTE = Object.fromEntries(NOTICES.map(n => [n.id, n]));
 const NOTICE_PAY = 25;
+/* Days and weeks only go forward, so travelling between time zones, or pretending to, never brings the same day twice. A date far ahead can only be a mistake, and is let go */
+const later = (a, b, n) => !b || a > b || b > addDays(a, n || 2);
+/* nothing that has happened can lie in the future: puts right what a wrong device clock has done */
+function heal(S, now) {
+  const back = (o, a, b) => { if (o && o[a] > now + 6e4) { const d = o[a] - now; o[a] = now; if (b) o[b] -= d; } }; back(S, 'goodsAt'); back(S.ses, 'at'); if (S.ses) back(S.ses, 't0'); for (const b of S.b) back(b.up, 't0', 't1'); if (S.res.length && S.res[0].t0 > now + 6e4) { const d = S.res[0].t0 - now; for (const r of S.res) { r.t0 -= d; r.t1 -= d; } } if (S.voy && S.voy.at) back(S.voy.at, 't0', 't1');
+  const day = dayKey(now); if (S.raid.day && S.raid.day > addDays(day, 2)) S.raid.day = addDays(day, -1); if (S.voy && S.voy.day && S.voy.day > addDays(day, 2)) S.voy.day = ''; for (const k in S.rest) if (k > addDays(day, 2)) delete S.rest[k]; if (!root.DEEDHOLM_KEY) S.lit = Math.min(S.lit, now + 8 * DAY);
+}
 function roll(S, now) { // new day, new week
   const day = dayKey(now), wk = weekKey(now); let changed = false;
-  if (!S.today || S.today.day !== day) { S.today = { day, built: 0, settled: 0, poured: 0, feast: 0 }; changed = true; }
-  if (!S.week || S.week.key !== wk) { S.week = { key: wk, got: {}, fest: 0 }; changed = true; }
-  if (!S.notices || S.notices.day !== day) {
+  if (!S.today || later(day, S.today.day)) { S.today = { day, built: 0, settled: 0, poured: 0, feast: 0 }; changed = true; }
+  if (!S.week || later(wk, S.week.key, 7)) { S.week = { key: wk, got: {}, fest: 0 }; changed = true; }
+  if (!S.notices || later(day, S.notices.day)) {
     const r = rng(day + '|' + S.born), pool = g => NOTICES.filter(n => n.g === g), pick = (a, not) => { const c = a.filter(n => !not.includes(n.id)); return c[Math.floor(r() * c.length)].id; };
     const l = [pick(pool(0), []), pick(pool(1), [])]; l.push(pick(pool(2), [])); if (mods(S).notice > 3) { const one = NOTE[l[0]].c; l.push(pick(pool(0).filter(n => n.c !== one), l)); }
     S.notices = { day, list: l.map(id => ({ id, got: 0 })), swap: 1, cur: CURS[Math.floor(r() * 4)] }; changed = true;
   }
-  if (!S.visit || S.visit.day !== day) { const C = root.CONTENT; if (C) { const r = rng('v' + day + S.born), last = S.visit && S.visit.id, c = C.visitors.filter(v => v.minAge <= S.age && v.id !== last); S.visit = { day, id: c[Math.floor(r() * c.length)].id, done: 0 }; changed = true; } }
+  if (!S.visit || later(day, S.visit.day)) { const C = root.CONTENT; if (C) { const r = rng('v' + day + S.born), last = S.visit && S.visit.id, c = C.visitors.filter(v => v.minAge <= S.age && v.id !== last); S.visit = { day, id: c[Math.floor(r() * c.length)].id, done: 0 }; changed = true; } }
   return changed;
 }
 function dayInfo(S, logs, now) { const d = dayKey(now), ls = paid(logs).filter(l => l.d === d), min = {}; for (const k of KIND) min[k] = ls.filter(l => l.k === k).reduce((s, l) => s + l.m, 0); return { S, logs: ls, min, kinds: new Set(ls.map(l => l.k)).size }; }
@@ -291,7 +300,7 @@ const noticeCur = (S, n) => NOTE[n.id].c || S.notices.cur;
 function claimNotice(S, logs, now, i) { const n = S.notices.list[i]; if (!n || n.got || !noticeDone(S, logs, now, n)) return null; n.got = 1; const c = noticeCur(S, n); S.bonus[c] += NOTICE_PAY; return { cur: c, v: NOTICE_PAY }; }
 function swapNotice(S, i) { const l = S.notices.list, n = l[i]; if (!n || n.got || !S.notices.swap) return false; const g = NOTE[n.id].g, c = NOTICES.filter(x => x.g === g && !l.some(y => y.id === x.id)); l[i] = { id: c[Math.floor(Math.random() * c.length)].id, got: 0 }; S.notices.swap = 0; return true; }
 const WEEK_PAY = 60, FEST_PAY = 100;
-function claimWeek(S, logs, now, k) { roll(S, now); const w = weekStats(S, logs, S.week.key); if (S.week.got[k] || w[k].min < S.targets[k]) return null; S.week.got[k] = 1; const c = KINDS[k].cur; S.bonus[c] += WEEK_PAY; return { cur: c, v: WEEK_PAY }; }
+function claimWeek(S, logs, now, k) { roll(S, now); const w = weekStats(S, logs, S.week.key); if (S.week.got[k] || w[k].min < GOAL[k]) return null; S.week.got[k] = 1; const c = KINDS[k].cur; S.bonus[c] += WEEK_PAY; return { cur: c, v: WEEK_PAY }; }
 function claimFestival(S, logs, now) { if (S.week.fest || !KIND.every(k => S.week.got[k])) return false; S.week.fest = 1; for (const c of CURS) S.bonus[c] += FEST_PAY; S.chests++; S.flags.fests = (S.flags.fests || 0) + 1; return true; }
 
 /* ---------- Village actions: each returns an error string, or '' when it worked ---------- */
@@ -326,14 +335,16 @@ function buyAnimal(S, logs, k, now) { tick(S, now); roll(S, now); if (!mods(S).a
 function clearLand(S, logs, now) { tick(S, now); roll(S, now); if (S.land >= 5) return 'The whole island is yours.'; if (S.land >= mods(S).ring) return 'Research the next clearing first.'; const c = cost.ring(S.land + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.land++; S.today.built++; return ''; }
 const techRank = (S, id) => S.tech[id] || 0, techFull = (S, id) => techRank(S, id) >= (T[id].ranks || 1);
 const inRes = (S, id) => S.res.some(r => r.id === id), techOpen = (S, id) => !inRes(S, id) && T[id].a <= S.age && (T[id].r || []).every(q => techRank(S, q) > 0) && !techFull(S, id);
-function pourTech(S, logs, id, amt, now) { // Insight flows into a study a bit at a time; returns {done, put}
-  roll(S, now); if (!techOpen(S, id)) return { err: 'Not open yet.' }; const need = cost.tech(id, techRank(S, id) + 1) - (S.pour[id] || 0), have = balance(S, logs).insight, put = Math.min(need, have, amt); if (put <= 0) return { err: 'No Insight to pour. Log some study first.' };
-  tick(S, now); S.spent.insight += put; S.pour[id] = (S.pour[id] || 0) + put; S.today.poured++; if (put >= need - .01) { const t0 = S.res.length ? S.res[S.res.length - 1].t1 : now; S.res.push({ id, t0, t1: t0 + techTime(S, id) }); delete S.pour[id]; if (S.focus === id) S.focus = null; return { done: true, put, queued: S.res.length > 1 }; } S.focus = id; return { put };
+function startTech(S, logs, id, now) { // a study is paid for in one go; returns {err} or {queued}
+  roll(S, now); if (!techOpen(S, id)) return { err: 'Not open yet.' }; const c = { insight: cost.tech(id, techRank(S, id) + 1) }; if (!canPay(S, logs, c)) return { err: `You need ${Math.ceil(c.insight - balance(S, logs).insight)} more Insight for that.` };
+  tick(S, now); pay(S, c); S.today.poured++; const t0 = S.res.length ? S.res[S.res.length - 1].t1 : now; S.res.push({ id, t0, t1: t0 + techTime(S, id) }); return { queued: S.res.length > 1 };
 }
+/* before version 3.5 Insight could be put into a study a little at a time, and all four currencies into the next age. Whatever was put in comes back to the purse */
+function refund(S) { let n = 0; for (const k in S.pour) { n += S.pour[k]; S.spent.insight -= S.pour[k]; } S.pour = {}; for (const k of CURS) if (S.gate[k]) { n += S.gate[k]; S.spent[k] -= S.gate[k]; S.gate[k] = 0; } S.focus = null; return n; }
 const ageTech = (S, a) => TT.filter(k => T[k].a === a), GATE_TECH = a => Math.ceil(TT.filter(k => T[k].a === a).length * .65), GATE_POP = a => Math.ceil(popMax(a) * .5);
-function gateInfo(S) { const a = S.age; if (a >= 7) return null; const c = cost.gate(a), tech = ageTech(S, a).filter(k => techRank(S, k)).length; return { cost: c, got: S.gate, tech, techNeed: GATE_TECH(a), pop: S.pop, popNeed: GATE_POP(a), full: CURS.every(k => S.gate[k] >= c[k]), ready: CURS.every(k => S.gate[k] >= c[k]) && tech >= GATE_TECH(a) && S.pop >= GATE_POP(a) }; }
-function pourGate(S, logs, cur, amt, now) { const g = gateInfo(S); if (!g) return 0; const put = Math.max(0, Math.min(g.cost[cur] - S.gate[cur], balance(S, logs)[cur], amt)); S.gate[cur] += put; S.spent[cur] += put; return put; }
-function advance(S, now) { const g = gateInfo(S); if (!g || !g.ready) return false; tick(S, now); S.age++; S.gate = { brawn: 0, insight: 0, craft: 0, coin: 0 }; S.b[0].l = S.age; S.chests++; S.flags['age' + S.age] = now; if (S.age === 2) S.raid.from = now + 2 * DAY; S.raid.tier = Math.min(S.raid.tier, 0); return true; }
+/* the way to the next age: got is how much of the price the purse holds, and nothing is taken until all of it is there */
+function gateInfo(S, logs) { const a = S.age; if (a >= 7) return null; const c = cost.gate(a), b = balance(S, logs), got = Object.fromEntries(CURS.map(k => [k, Math.max(0, Math.min(c[k], b[k]))])), tech = ageTech(S, a).filter(k => techRank(S, k)).length, full = CURS.every(k => got[k] >= c[k]); return { cost: c, got, tech, techNeed: GATE_TECH(a), pop: S.pop, popNeed: GATE_POP(a), full, ready: full && tech >= GATE_TECH(a) && S.pop >= GATE_POP(a) }; }
+function advance(S, logs, now) { const g = gateInfo(S, logs); if (!g || !g.ready) return false; tick(S, now); pay(S, g.cost); S.age++; S.b[0].l = S.age; S.chests++; S.flags['age' + S.age] = now; if (S.age === 2) S.raid.from = now + 2 * DAY; S.raid.tier = Math.min(S.raid.tier, 0); return true; }
 function feast(S, logs, now) { tick(S, now); roll(S, now); if (S.today.feast) return 'One feast a day is plenty.'; const c = cost.feast(S.age); if (!canPay(S, logs, c)) return 'Not enough food yet.'; pay(S, c); S.today.feast = 1; S.boost.feast = 1; return ''; }
 /* ---------- Defence and the witch's raids ----------
    One raid a day at most, never on a logged rest day, never while the Hearth is out, and missed days do not pile up.
@@ -351,7 +362,7 @@ function raidInfo(S, now) { // {due: day or null, next: time}
 }
 /* sparks: 0..1, how well you helped by throwing sparks from the Hearth */
 function fightRaid(S, day, now, sparks, rand) {
-  rand = rand || Math.random; tick(S, now); const def = defence(S), power = raidPower(S), boss = isBoss(S), force = def.all * (.94 + rand() * .12) * (1 + .25 * (sparks || 0)) + 3 * (sparks || 0), r = force / power, o = { day, def: def.all, power, boss, win: r >= 1, near: r < 1 && r >= .8, took: {}, got: {}, hurt: [], chest: 0 };
+  rand = rand || rng('raid' + day + '|' + S.born + '|' + S.raid.n); /* the same evening always goes the same way, so closing the game in the middle changes nothing */ tick(S, now); const def = defence(S), power = raidPower(S), boss = isBoss(S), force = def.all * (.94 + rand() * .12) * (1 + .25 * (sparks || 0)) + 3 * (sparks || 0), r = force / power, o = { day, def: def.all, power, boss, win: r >= 1, near: r < 1 && r >= .8, took: {}, got: {}, hurt: [], chest: 0 };
   S.raid.day = day; S.raid.n++;
   if (o.win) { S.raid.wins++; S.raid.tier = Math.min(14, S.raid.tier + 1); for (const g of ['timber', 'food', ...(S.age >= 3 ? ['stone'] : [])]) { const v = nice(REF[S.age][g] * (boss ? 6 : 3)); S.goods[g] += v; o.got[g] = v; } if (boss || S.raid.wins % 4 === 0) { S.chests++; o.chest = 1; } }
   else { S.raid.losses++; S.raid.tier = Math.max(-5, S.raid.tier - 2); const f = o.near ? .1 : .25; for (const g of GOOD) { const v = Math.floor(S.goods[g] * f); if (v > 0) { S.goods[g] -= v; o.took[g] = v; } } if (!o.near || rand() < .4) { const homes = S.b.filter(b => b.t === 'home' && b.l && !b.hurt).length, c = S.b.filter(b => b.l && !b.hurt && !b.up && b.t !== 'hearth' && b.t !== 'evertree' && !(b.t === 'home' && homes < 2)); for (let i = 0; i < (r < .4 && S.b.length > 6 ? 2 : 1) && c.length; i++) { const b = c.splice(Math.floor(rand() * c.length), 1)[0]; b.hurt = 1; o.hurt.push(b.i); } } }
@@ -368,8 +379,8 @@ const sailTime = S => { const p = portOf(S); return Math.round((110 - (p ? p.l :
 /* three made-up villages a day, one easier, one even, one harder */
 function rivals(S, day) { const f = Math.max(12, fleet(S)), r = rng('sea' + day + S.born), names = RIVALS.slice().sort(() => r() - .5); return [[.72, .7, 'Should be easy'], [.98, 1, 'An even match'], [1.12, 1.6, 'They are stronger']].map(([q, loot, say], i) => ({ id: 'n' + day + i, n: names[i], age: Math.max(2, Math.min(7, S.age + (i === 0 ? -1 : i === 2 ? 1 : 0))), def: Math.round(f * (q + r() * .06)), loot, say, seed: Math.floor(r() * 1e6) })); }
 function rivalState(o) { const R = rng('v' + o.seed), Q = fresh(1); Q.born = o.seed; Q.age = o.age; Q.land = Math.min(4, o.age - 1); Q.b[0].l = o.age; Q.pop = 6 + o.age * 4; Q.wall = Math.max(1, o.age); const l = ['home', 'home', 'home', 'tower', 'barracks', 'farm', 'school', 'mill', 'home', 'market', 'tower', 'smith', 'home', 'store', 'woodlot', 'circle', 'home', 'tower', 'light'].filter(t => B[t] && B[t].age <= o.age).sort(() => R() - .5).slice(0, 7 + o.age * 2); for (const t of l) { const p = spotFor(Q, t); if (p) Q.b.push({ i: Q.next++, t, x: p.x, y: p.y, l: 1 + Math.floor(R() * o.age), r: null }); } Q.army = { militia: 3, ...(o.age > 2 ? { archer: 3 } : {}), ...(o.age > 3 ? { shield: 2 } : {}) }; return Q; }
-function setSail(S, to, now) { tick(S, now); if (!portOf(S)) return 'The port is not ready.'; if (S.voy.at) return 'The ship is already out.'; if (S.voy.day === dayKey(now)) return 'The crew have sailed once today. Tomorrow, then.'; if (!armySize(S)) return 'Hire some fighters first. Look under Defence.'; const c = sailCost(S); if (S.goods.food < c.food) return `The crew need ${c.food} food for the trip.`; S.goods.food -= c.food; S.voy.day = dayKey(now); S.voy.at = { to, t0: now, t1: now + sailTime(S) }; return ''; }
-function landing(S, now, cheer, rand) { rand = rand || Math.random; const v = S.voy, to = v.at.to, f = fleet(S), force = f * (.93 + rand() * .14) * (1 + .25 * (cheer || 0)), k = force / to.def, o = { to, fleet: f, def: to.def, win: k >= 1, near: k < 1 && k >= .85, got: {}, chest: 0 }; tick(S, now); v.at = null; v.n++; if (o.win) { v.wins++; if (!v.flags.includes(to.n)) v.flags.push(to.n); for (const g of GOOD) if (GOODS[g].age <= S.age) { const q = nice(REF[S.age][g] * 5 * to.loot * (1 + .05 * portOf(S).l)); S.goods[g] += q; o.got[g] = q; } if (v.wins % 3 === 0) { S.chests++; o.chest = 1; } } v.met = [to.id, ...v.met].slice(0, 30); return o; }
+function setSail(S, to, now) { tick(S, now); if (!portOf(S)) return 'The port is not ready.'; if (S.voy.at) return 'The ship is already out.'; if (S.voy.day >= dayKey(now)) return 'The crew have sailed once today. Tomorrow, then.'; if (!armySize(S)) return 'Hire some fighters first. Look under Defence.'; const c = sailCost(S); if (S.goods.food < c.food) return `The crew need ${c.food} food for the trip.`; S.goods.food -= c.food; S.voy.day = dayKey(now); S.voy.at = { to, t0: now, t1: now + sailTime(S) }; return ''; }
+function landing(S, now, cheer, rand) { rand = rand || rng('sail' + S.voy.at.t0 + '|' + S.born); const v = S.voy, to = v.at.to, f = fleet(S), force = f * (.93 + rand() * .14) * (1 + .25 * (cheer || 0)), k = force / to.def, o = { to, fleet: f, def: to.def, win: k >= 1, near: k < 1 && k >= .85, got: {}, chest: 0 }; tick(S, now); v.at = null; v.n++; if (o.win) { v.wins++; if (!v.flags.includes(to.n)) v.flags.push(to.n); for (const g of GOOD) if (GOODS[g].age <= S.age) { const q = nice(REF[S.age][g] * 5 * to.loot * (1 + .05 * portOf(S).l)); S.goods[g] += q; o.got[g] = q; } if (v.wins % 3 === 0) { S.chests++; o.chest = 1; } } v.met = [to.id, ...v.met].slice(0, 30); return o; }
 
 const barterRate = S => { const b = S.b.find(q => q.t === 'market' && q.l); return b ? 3.05 - .05 * b.l : 0; };
 function barter(S, logs, from, to, amt) { const r = barterRate(S); if (!r) return 'Raise a market first.'; if (from === to || amt <= 0) return 'Pick two different currencies.'; if (balance(S, logs)[from] < amt) return 'Not enough to swap.'; S.spent[from] += amt; S.bonus[to] += Math.floor(amt / r); return ''; }
@@ -387,14 +398,14 @@ function visitChoice(S, which, now) { const v = root.CONTENT.visitors.find(q => 
 function remaining(S) {
   const o = { brawn: 0, insight: 0, craft: 0, coin: 0 }, add = c => { for (const k of CURS) o[k] += c[k] || 0; };
   for (const t of BT) { if (B[t].fixed) continue; const have = S.b.filter(b => b.t === t), max = B[t].n[6]; for (let n = 1; n <= max; n++) { const b = have[n - 1]; if (!b) add(cost.raise(t, n)); for (let l = (b ? b.l : 1) + 1; l <= 10; l++) add(cost.level(t, l)); } }
-  for (const k of TT) for (let r = techRank(S, k) + 1; r <= (T[k].ranks || 1); r++) o.insight += cost.tech(k, r) - (r === techRank(S, k) + 1 ? S.pour[k] || 0 : 0);
+  for (const k of TT) for (let r = techRank(S, k) + 1; r <= (T[k].ranks || 1); r++) o.insight += cost.tech(k, r);
   for (let r = S.land + 1; r <= 5; r++) add(cost.ring(r)); for (let n = S.pop + 1; n <= popMax(7); n++) add(cost.folk(n));
   for (const k in ANIMALS) for (let n = (S.herd[k] || 0) + 1; n <= ANIMALS[k].n; n++) add(cost.herd(k));
   for (const k in UNITS) for (let n = ((S.army || {})[k] || 0) + 1; n <= UNITS[k].n; n++) add(cost.unit(k)); for (let l = (S.wall || 0) + 1; l <= wallMax(7); l++) add(cost.wall(l));
-  for (let a = S.age; a < 7; a++) { const c = cost.gate(a); for (const k of CURS) o[k] += c[k] - (a === S.age ? S.gate[k] : 0); } return o;
+  for (let a = S.age; a < 7; a++) { const c = cost.gate(a); for (const k of CURS) o[k] += c[k]; } return o;
 }
 const TOTAL = (() => { const r = remaining(fresh(0)); return CURS.reduce((s, k) => s + r[k], 0); })();
 const progress = S => { const r = remaining(S); return 1 - CURS.reduce((s, k) => s + r[k], 0) / TOTAL; };
 
-root.G = { H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, FOCUS, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, pourTech, gateInfo, pourGate, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
+root.G = { heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
 })(typeof window !== 'undefined' ? window : globalThis);

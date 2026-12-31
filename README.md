@@ -46,7 +46,7 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **The village has a sound.** From high up it is a soft murmur. Zoom in and you hear what is there: the fire, waves on the shore, hammers landing on a building site, birds, animals, people talking. Settings has a slider for it, and it stops while your clock runs.
 - **Wind** rolls across the island in gusts: grass bends, boughs bounce, tent cloth ripples, leaves blow past.
 - **Nobody walks through anything.** Everything that stands in the village is on one map of solid ground, doors open and close, and hands are placed on what they hold.
-- **Pacing:** someone who meets all four weekly targets finishes in roughly 95 weeks; someone doing double takes about 62.
+- **Pacing:** an hour pays the same in every village. About 38 useful hours a week finishes the game in roughly 95 weeks; twice that takes about 54.
 
 ![Gorm, chief of the Brambles](docs/raiders.svg)
 

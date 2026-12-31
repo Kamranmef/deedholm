@@ -25,10 +25,11 @@ function play(share, weeks, kinds = G.KIND, quiet, from) {
         for (const k in G.UNITS) if (S.age >= G.UNITS[k].age && (S.army[k] || 0) < G.UNITS[k].n && G.armySize(S) < G.barracksRoom(S)) c.push([G.cost.unit(k), () => !G.hire(S, logs, k, now), .9]);
         if (S.wall < G.wallMax(S.age)) c.push([G.cost.wall(S.wall + 1), () => !G.buildWall(S, logs, now), .9]);
         if (S.land < G.mods(S).ring && S.land < 5) c.push([G.cost.ring(S.land + 1), () => !G.clearLand(S, logs, now), .4]);
-        for (const [k, f] of c.map(q => [q, q[1]]).sort((a, b) => sum(a[0][0]) * a[0][2] - sum(b[0][0]) * b[0][2])) { if (G.canPay(S, logs, k[0])) { if (f()) { did = true; buys++; break; } } else if (G.CURS.every(q => !k[0][q] || G.balance(S, logs)[q] >= k[0][q])) wait++; }
-        const open = G.TT.filter(k => G.techOpen(S, k)).sort((a, b) => G.cost.tech(a, 1) - G.cost.tech(b, 1)); if (!did && open.length && G.balance(S, logs).insight > 0) { const r = G.pourTech(S, logs, S.focus && G.techOpen(S, S.focus) ? S.focus : open[0], 1e9, now); if (r.done) { did = true; buys++; } }
-        const g = G.gateInfo(S); if (g && !did) for (const k of G.CURS) { const left = c.filter(q => q[0][k]).length; if (!left || (k !== 'insight' && g.tech >= g.techNeed)) G.pourGate(S, logs, k, 1e9, now); }
-        if (G.gateInfo(S) && G.gateInfo(S).ready) { G.advance(S, now); out.push(`Age ${S.age} ${G.AGES[S.age].name} on day ${day} (${(day / 7).toFixed(1)} weeks), ${S.b.length} buildings, ${S.pop} settlers`); did = true; }
+        /* once the studies of this age are done, what the next age costs is kept aside */
+        const g0 = G.gateInfo(S, logs), hold = {}; if (g0) for (const k of G.CURS) if (k !== 'insight' && g0.tech >= g0.techNeed) hold[k] = g0.cost[k]; const bal = G.balance(S, logs), spare = p => G.CURS.every(k => !p[k] || !hold[k] || bal[k] - p[k] >= hold[k]);
+        for (const [k, f] of c.map(q => [q, q[1]]).sort((a, b) => sum(a[0][0]) * a[0][2] - sum(b[0][0]) * b[0][2])) { if (!spare(k[0])) continue; if (G.canPay(S, logs, k[0])) { if (f()) { did = true; buys++; break; } } else if (G.CURS.every(q => !k[0][q] || G.balance(S, logs)[q] >= k[0][q])) wait++; }
+        const open = G.TT.filter(k => G.techOpen(S, k)).sort((a, b) => G.cost.tech(a, 1) - G.cost.tech(b, 1)); if (!did && open.length && !(g0 && g0.tech >= g0.techNeed && G.balance(S, logs).insight - G.cost.tech(open[0], G.techRank(S, open[0]) + 1) < g0.cost.insight)) { const r = G.startTech(S, logs, open[0], now); if (!r.err) { did = true; buys++; } }
+        if (G.gateInfo(S, logs) && G.gateInfo(S, logs).ready) { G.advance(S, logs, now); out.push(`Age ${S.age} ${G.AGES[S.age].name} on day ${day} (${(day / 7).toFixed(1)} weeks), ${S.b.length} buildings, ${S.pop} settlers`); did = true; }
       }
       const ri = G.raidInfo(S, now); if (ri && ri.due) { const o = G.fightRaid(S, ri.due, now, .4, rand); raids[S.age] = raids[S.age] || [0, 0, 0]; raids[S.age][o.win ? 0 : o.near ? 1 : 2]++; }
       for (let i = 0; i < S.notices.list.length; i++) G.claimNotice(S, logs, now, i);
