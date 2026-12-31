@@ -24,7 +24,7 @@ Press **Start**, do the thing, press **Finish**. While the clock runs you are in
 | Side projects | Craft | Fitting buildings out, walls |
 | Paid work | Coin | Settlers, fighters, animals, decoration |
 
-![A workout, resting between sets](docs/session.svg)
+![A chemistry session](docs/session.svg)
 
 It all goes into the **Journal**: a strength graph for every exercise (as a one-rep max, or reps, time or distance where that makes more sense), a study calendar in your subject colours, project notes, and what you earned each month from each company, with a spreadsheet to download.
 
@@ -33,8 +33,11 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **Only time on the clock counts.** Hours cannot be typed in anywhere. Long sessions ask whether you are still going.
 - **Building and research take time**, from seconds to hours. Hurry them with Brawn or Insight; your own sessions take the same time off.
 - **Research is a book.** Every age is a page with five sections: farming, making, learning, trade and strength. The next page stays sealed: all you see of it is its emblem.
+
+![The book of studies](docs/book.svg)
+
 - **The Hearth** burns for three days after any session or rest day. While it is lit the village makes goods. If it goes out everyone sleeps until you are back, and nothing is lost.
-- **Raids.** From the second age the witch's Brambles row over once a day. Build walls and watchtowers, hire fighters, and tap raiders to throw sparks. They can take goods and damage buildings, never your currencies, levels or settlers.
+- **Raids.** From the second age the witch's Brambles row over once a day. They jump off the boats and swarm the beach, and your fighters meet them with spears, arrows, cannonballs and lightning. Build walls and watchtowers, hire fighters, tap raiders to throw sparks, and spend energy on three powers: a barrage, a rally and a blinding flash. They can take goods and damage buildings, never your currencies, levels or settlers.
 - **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
 - **The island keeps your time.** Sunrise, sunset and seasons follow your device.
 - **Music** changes with the age, the kind of session, and whoever is talking. You can make your own lists for the village and for the clock, including rain, brown noise and binaural focus tones. The tunes are all played by code.
@@ -69,7 +72,8 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/sound.js`, `sound/` | The sounds of the village, placed on the map |
 | `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
 | `js/rooms.js` | The 18 session rooms, and how one is chosen from the words you use |
-| `js/scenes.js` | The camera and people in a session, the raids, the falling star |
+| `js/battle.js` | The raids: who fights whom, what flies, the health bars and your powers |
+| `js/scenes.js` | The camera and people in a session, the falling star |
 | `js/cast.js` | The big talking characters and their poses |
 | `js/music.js` | The tunes and the instruments that play them |
 | `js/story.js` | The story, the guided tour and the help |
