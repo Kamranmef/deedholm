@@ -1,5 +1,7 @@
 # Switching on accounts and rankings
 
+> The live game at https://kamranmef.github.io/deedholm/ is already set up. You only need these steps if you host your own copy.
+
 The game works without this: each village is saved in its own browser. To give players accounts, the same village on every device, and rankings, it needs a small online database. This uses Firebase (by Google) on its free plan. Allow about ten minutes. No code, and no payment card.
 
 ## 1. Make the project
@@ -23,12 +25,12 @@ The game works without this: each village is saved in its own browser. To give p
 
 ## 4. Connect the game
 
-1. Press the gear at the top of the left menu, then **Project settings**. Under **Your apps** press the `</>` icon, give it any name, and register it. You do not need Firebase Hosting.
+1. In the Firebase console, press the gear at the top of the left menu, then **Project settings**. Under **Your apps** press the `</>` icon, give it any name, and register it. You do not need Firebase Hosting.
 2. It shows a block that starts `const firebaseConfig = {`. Copy the values into `js/config.js`, between the quotes that are already there.
 3. Open `sw.js` and change the version, for example to `deedholm-3.1`, so installed copies pick it up.
 4. Upload both files to GitHub. After a minute or two a cup appears next to the settings gear in the game.
 
-The values in `js/config.js` are safe to publish. They only say which project to talk to; the rules decide what anyone may do.
+The values in `js/config.js` are safe to publish. They only say which project to talk to; the rules decide what anyone may do. GitHub may still email you a warning about a "Google API key". For this file you can close it.
 
 ## What is stored
 
