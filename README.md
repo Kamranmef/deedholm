@@ -2,11 +2,13 @@
 
 **Do something useful in your world. A village gets built in theirs.**
 
+## [▶ Play Deedholm](https://kamranmef.github.io/deedholm/)
+
 Grizel Sloe, the Blackthorn Witch, could not stand how happy one small village was, so she dropped a star on it. The people can have it all back, she said, but only a piece at a time, and only when one particular human does something useful. She picked the laziest one she could find. That is you. Everybody left except a badger called Burdock, who has decided to believe in you.
 
 Deedholm is a workout, study, project and work tracker that plays as a 3D village-builder. It runs in the browser, installs on a phone or computer, works offline, and has no build step.
 
-![The village](docs/village.svg)
+[![The village](docs/village.svg)](https://kamranmef.github.io/deedholm/)
 
 ## How it plays
 
