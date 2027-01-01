@@ -233,11 +233,23 @@ function bests(logs, before, bw) { const o = {}; for (const l of logs) if (!l.de
 /* the three lifts that have a ranking: best estimated one-rep max, from sets of ten or fewer */
 const BIG = [['bench', 'Bench press', /^(flat |barbell )*bench( press)?$/], ['squat', 'Squat', /^(back |barbell )*squats?$/], ['dead', 'Deadlift', /^(barbell |conventional |sumo )*deadlifts?$/]];
 function bigThree(logs) { const o = { bench: 0, squat: 0, dead: 0 }; for (const l of live(logs)) for (const e of l.x || []) { const b = BIG.find(q => q[2].test(norm(e.e))); if (b) for (const [r, kg] of e.s) if (r > 0 && r <= 10 && kg > 0) o[b[0]] = Math.max(o[b[0]], Math.floor(oneRM(r, kg))); } return o; }
+/* ---------- The streak ----------
+   Every day with a finished session lights a lantern, and lanterns in a row are the streak. A rest day keeps it without adding to it.
+   A jar of lamp oil is used up by itself when a day is missed: one jar for every seven days, two at the most. It is worked out from the journal, so it is the same on every device and cannot be typed in. */
+const MARKS = [3, 7, 14, 30, 50, 75, 100, 150, 200, 250, 300, 365], JARS = 2; let skKey = '', skVal = null;
+function streak(S, logs, now) {
+  const today = dayKey(now), key = [S.born, S.rev, logs.length, today, Object.keys(S.rest).length].join(); if (key === skKey) return skVal; const on = new Set(); let first = ''; for (const l of paid(logs)) { on.add(l.d); if (!first || l.d < first) first = l.d; }
+  let n = 0, best = 0, oil = 0; const saved = {}; if (first) for (let d = first; d <= today; d = addDays(d, 1)) { if (on.has(d)) { n++; best = Math.max(best, n); if (n % 7 === 0 && oil < JARS) oil++; } else if (S.rest[d] || d === today) continue; else if (n && oil) { oil--; saved[d] = 1; } else n = 0; }
+  const done = on.has(today), rest = !!S.rest[today], mon = weekKey(now), week = Array.from({ length: 7 }, (_, i) => { const d = addDays(mon, i); return { d, s: on.has(d) ? 'on' : d === today ? (rest ? 'rest' : 'now') : d > today ? 'next' : S.rest[d] ? 'rest' : saved[d] ? 'oil' : 'off' }; });
+  skKey = key; return skVal = { n, best, oil, done, rest, week, left: (done || rest ? 1 : 0) + oil, to: MARKS.find(m => m > n) || 0 };
+}
+/* the first time a streak reaches one of the marks it brings a keepsake chest. Each mark pays once in a village, so breaking a streak on purpose gains nothing */
+function streakMark(S, k) { let got = 0; for (const m of MARKS) if (k.best >= m && m > (S.flags.sk || 0)) { S.flags.sk = m; S.chests++; got = m; } return got; }
 function addLog(S, logs, d, now, rand) {
   rand = rand || Math.random; tick(S, now); roll(S, now);
   if (!d.timed) return null; // only time from the clock counts
   const log = { id: d.id || now.toString(36) + Math.floor(rand() * 1296).toString(36), k: d.k, a: d.a, m: Math.max(1, Math.round(d.m)), f: d.f, d: d.d, t: d.t || now, n: d.n || '', x: d.x || null, amt: d.amt || 0 }; for (const k of ["g", "st", "job", "sub"]) if (d[k]) log[k] = d[k]; if (S.bw && d.x) log.bw = S.bw;
-  const parts = bonuses(S, logs, log, now), m = mods(S), inspired = rand() < m.luck, wasCold = now > S.lit;
+  const before = streak(S, logs, now), parts = bonuses(S, logs, log, now), m = mods(S), inspired = rand() < m.luck, wasCold = now > S.lit;
   const old = bests(logs, null, S.bw), fresh = bests([log], null, S.bw), prs = Object.keys(fresh).filter(k => old[k] && fresh[k].t === old[k].t && fresh[k].v > old[k].v + 1e-6).map(k => ({ e: fresh[k].e, was: old[k], now: fresh[k] }));
   log.b = Math.round(baseFor(S, logs, log)); log.q = 1 + parts.reduce((s, p) => s + p[1], 0); if (inspired) log.q *= 1.5; if (prs.length) { log.q += Math.min(.2, .1 * prs.length); parts.push(['Personal best', Math.min(.2, .1 * prs.length)]); }
   log.e = Math.max(1, Math.round(log.b * log.q)); logs.push(log);
@@ -245,7 +257,7 @@ function addLog(S, logs, d, now, rand) {
   S.lit = Math.max(S.lit, now + m.hearth * H); S.goodsAt = now;
   helpAlong(S, log.m * MIN, now);
   let chest = false; if (log.m >= 10) S.marks++; if (S.marks >= m.chest) { S.marks = 0; S.chests++; chest = true; }
-  S.today.kinds = 1; return { log, parts, inspired, prs, chest, wasCold };
+  const k = streak(S, logs, now), mark = streakMark(S, k); S.today.kinds = 1; return { log, parts, inspired, prs, chest: chest || !!mark, wasCold, streak: { ...k, was: before.done ? k.n : before.n, lit: !before.done, mark } };
 }
 function editLog(S, logs, id, ch) { const l = logs.find(x => x.id === id); if (!l) return null; for (const k of ["a", "n", "x", "amt", "f", "st", "job", "sub"]) if (k in ch) l[k] = ch[k]; return l; } // the time and the day cannot be edited
 /* paid work in a month ('2026-12'), by who it was for */
@@ -407,5 +419,5 @@ function remaining(S) {
 const TOTAL = (() => { const r = remaining(fresh(0)); return CURS.reduce((s, k) => s + r[k], 0); })();
 const progress = S => { const r = remaining(S); return 1 - CURS.reduce((s, k) => s + r[k], 0) / TOTAL; };
 
-root.G = { heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
+root.G = { heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
 })(typeof window !== 'undefined' ? window : globalThis);

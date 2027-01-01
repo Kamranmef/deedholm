@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Terms for Deedholm accounts</title>
+<meta name="description" content="The rules for playing Deedholm with an account.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14303a"><link rel="icon" href="icons/icon-192.png">
+<style>@font-face{font-family:Grenze;src:url(fonts/grenze.woff2) format('woff2');font-weight:100 900}@font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900}
+:root{color-scheme:light dark;--bg:light-dark(#edf3f1,#0d2028);--panel:light-dark(#fff,#10262e);--ink:light-dark(#14303a,#ecf4f2);--mute:light-dark(#4d6771,#a5bec3);--line:light-dark(#d5e0dd,#2b4a55);--link:light-dark(#0b6d66,#5fd3c9)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.6 Figtree,system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:28px 20px 60px}h1,h2{font-family:Grenze,Georgia,serif;line-height:1.1;text-wrap:balance}h1{font-size:46px;margin:0 0 6px}h2{font-size:29px;margin:38px 0 8px}p,ul{margin:0 0 12px}ul{padding-left:22px}li{margin:6px 0}a{color:var(--link)}.sum{background:var(--panel);border-radius:18px;padding:16px 20px;margin:20px 0}.sum p:last-child{margin:0}.mute{color:var(--mute)}
+dl{margin:0;border-top:1px solid var(--line)}dl>div{display:grid;grid-template-columns:200px 1fr;gap:4px 20px;padding:12px 0;border-bottom:1px solid var(--line)}dt{font-weight:800}dd{margin:0}dd small{display:block;color:var(--mute);font-size:15px}@media(max-width:600px){dl>div{grid-template-columns:1fr}h1{font-size:40px}}</style>
+</head>
+<body><main>
+<p><a href="./">Back to the village</a></p>
+<h1>Terms</h1><p class="mute">Last changed on 1 January 2027</p>
+<div class="sum"><p><b>In short.</b> The game is free. Be kind, play fair, and be 13 or over to have an account. What you write stays yours. It is made by one person in their spare time, so please keep a backup of anything you would hate to lose.</p></div>
+<h2>Who can have an account</h2><p>People of 13 and over. If you are under 18, show this page to a parent or carer. One account for each person. Anybody can play without one.</p>
+<h2>Be kind and play fair</h2><p>In village names, messages and everywhere else, do not:</p><ul><li>threaten, bully, harass or insult anybody, or spread hatred;</li><li>send or ask for anything sexual, or contact children in a way that could harm them;</li><li>ask for personal details, money or passwords, or pretend to be somebody else;</li><li>share anything that is against the law, or encourage others to hurt themselves or anybody else;</li><li>cheat the clock or the rankings, or try to break into or overload the game.</li></ul>
+<h2>Messages between friends</h2><p>You can only send messages to somebody who has said yes to being your friend. Ready-made lines are open to everybody. Where typing is offered, both friends must have said they are 18 or over, and links cannot be sent.</p>
+<h2>If something is wrong</h2><p>In a chat press <b>More</b>, then <b>Report</b>. You can also block anybody, and they are not told. Every report is read by a person. We can change a name, remove messages, or close an account that breaks these rules, and we tell the police about serious crime. If you think we got it wrong, about a report you made or about your own account, write to <span data-contact></span> and it will be looked at again. If somebody is in danger, call 999.</p>
+<h2>What belongs to whom</h2><p>Your notes, names and messages are yours. You let us store them and show them to the players you share them with, and nothing more. The game, its pictures, story and code belong to its maker. The <a href="https://github.com/kamranmef/deedholm/blob/main/LICENSE">licence</a> says what you may do with the code.</p>
+<h2>Not a doctor, a coach or a payroll office</h2><p>The game counts what you do. It does not tell you how much to train, and its pay sheet is only a note to yourself. Rest when you need to: a rest day never breaks a streak.</p>
+<h2>No promises we cannot keep</h2><p>The game is free and given as it is. It may have faults, be away for a while, change, or one day stop; if it stops for good, we will say so at least 30 days before, so that you can download your village. We are not responsible for losses we could not reasonably have foreseen. Nothing here takes away rights that the law gives you, or limits responsibility where the law does not allow it.</p>
+<h2>Leaving</h2><p>You can delete your account at any time under Your account. How your data is handled is on the <a href="privacy.html">privacy page</a>.</p>
+<h2>The law</h2><p>These terms follow the law of England and Wales. If you live in Scotland or Northern Ireland, you can also go to the courts there. If the terms change in a way that matters, the game will tell you before they do.</p>
+<h2>Contact</h2><p>Kamranmef, at <span data-contact></span>.</p>
+</main>
+<script src="js/config.js"></script>
+<script>/* the contact address is set once, in js/config.js */
+for (const e of document.querySelectorAll('[data-contact]')) { const a = document.createElement('a'), m = window.DEEDHOLM_CONTACT; a.href = m ? 'mailto:' + m : 'https://github.com/kamranmef/deedholm/issues'; a.textContent = m || 'the Deedholm project page on GitHub'; e.replaceWith(a); if (!m) a.after(' (anybody can read what is written there, so leave private details out and ask to be contacted)'); }</script>
+</body>
+</html>

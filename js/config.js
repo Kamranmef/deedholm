@@ -10,3 +10,10 @@ window.DEEDHOLM_FIREBASE = {
   messagingSenderId: "491947843697",
   appId: "1:491947843697:web:2daf4f1b15187a0b533bd0"
 };
+
+/* The address players can write to about privacy, reports and the terms. It is shown on privacy.html and terms.html. While it is empty they are sent to the project page on GitHub. */
+window.DEEDHOLM_CONTACT = "";
+
+/* Messages between friends. Ready-made lines are always there. Typing is for friends who both said they are 18 or over, and only while this is true.
+   Read "Before you switch typing on" in SETUP-ACCOUNTS.md first: in the UK it brings duties under the Online Safety Act. */
+window.DEEDHOLM_CHAT = { typing: false };

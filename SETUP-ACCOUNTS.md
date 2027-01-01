@@ -37,13 +37,35 @@ The values in `js/config.js` are safe to publish. They only say which project to
 | Where | What | Who can read it |
 | --- | --- | --- |
 | Authentication | Email, and a scrambled password that nobody can read back | You, in the console (email only) |
-| `saves` | The village and the journal | Only that player, and you in the console |
+| `packs` | The village and the journal, squeezed into one small document for each player | Only that player. You could open it from the console, so do that only if they ask |
+| `saves` | How version 3.6 and older kept the village. The game moves it into `packs` and deletes it | Only that player, and you in the console |
 | `sessions` | The clock that is running now, on the server's time | Only that player |
 | `names` | Which village names are taken | Anyone can check one name |
-| `ranks` | Village name, picture, age, points, and best bench press, squat and deadlift | Signed-in players |
+| `ranks` | Village name, picture, age, points, streak, and best bench press, squat and deadlift | Signed-in players |
+| `board` | The same numbers for everybody in one list, so that the rankings cost one read | Signed-in players |
+| `people` | Age group (13 to 17, or 18 and over) and which terms were agreed to | Only that player |
+| `pals` | Two friends and their last forty messages | Only those two, and you in the console |
+| `blocks` | Who a player has blocked | Only that player |
+| `reports` | What players have reported, with up to twenty messages | Only you, in the console |
 | `mail` | "Somebody raided you" notes: a village name and whether they won | Only the player who was raided |
 
-You are holding other people's email addresses, so tell players that, and delete an account if someone asks. They can also do it themselves in the game, under **Your account**.
+You are holding other people's email addresses, journals and messages. `privacy.html` and `terms.html` say so; change them if you host your own copy, and put an address people can write to in `js/config.js` (`DEEDHOLM_CONTACT`). Delete an account if someone asks. They can also do it themselves in the game, under **Your account**.
+
+## Look at the reports
+
+Players can report a chat or a village. Nothing sends you an email: open the Firebase console, **Firestore**, **Data**, and look in `reports` every few days. `about` is the player's id; their name and village are in `ranks` under the same id. To close an account, delete the user under **Authentication** and their documents in `ranks`, `names` and `pals`.
+
+## Before you switch typing on
+
+Friends can always send each other ready-made lines. Typing is built in but off: `DEEDHOLM_CHAT = { typing: false }` in `js/config.js`. The server lets two friends type only if both said they are 18 or over.
+
+In the UK, a service where people can write to each other falls under the Online Safety Act, however small it is. Before you set it to `true`:
+
+1. Answer the questions of Ofcom's [regulation checker](https://www.ofcom.org.uk/os-toolkit/regulation-checker/regulation-checker).
+2. Write down an illegal content risk assessment and a children's access assessment, with the date, and keep them. Look at them again every year and whenever the chat changes.
+3. Make sure somebody reads the reports and acts on them, and that `DEEDHOLM_CONTACT` is filled in.
+
+This is a summary, not legal advice.
 
 ## How the scores stay honest
 
@@ -53,6 +75,7 @@ You are holding other people's email addresses, so tell players that, and delete
 - What a player did on the clock before making an account counts once, up to 1,000 points. The server did not see that time, so this part runs on trust, and the limit keeps it fair.
 - A name is stored in lower case without spaces, so "Oak Moor" and "oakmoor" count as the same name.
 - Nobody can prove that a player with the clock running is really studying. The clock asks "Still going?" on long sessions, and stops if nobody answers.
+- A streak is worked out on the player's own device, so it runs on trust. It gives no ranking points.
 - Lifts are typed in by each player, so that board runs on trust. The rules only refuse numbers beyond the world records. Players can switch theirs off.
 
 ## Coming from an older version
@@ -64,4 +87,5 @@ If you had already set this up, open **Firestore**, **Rules**, paste in the new 
 - "Email sign-in is not switched on": step 2, part 2.
 - "The server said no": the rules are not published yet. Step 3, part 4.
 - Nothing changes after an upload: open the game, leave it open for a minute, then close it and open it again.
-- The free plan has daily limits on reads and writes. If a lot of people play and you reach them, accounts stop until the next day; villages keep working on each device and catch up afterwards.
+- "Friends open in a little while": the new rules are not published yet. Step 3, part 4.
+- The free plan has daily limits on reads and writes. By our count of a typical day it is enough for about 600 active players. If you reach them, accounts stop until the next day; villages keep working on each device and catch up afterwards.

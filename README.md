@@ -39,6 +39,7 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 ![The book of studies](docs/book.svg)
 
 - **The Hearth** burns for three days after any session or rest day. While it is lit the village makes goods. If it goes out everyone sleeps until you are back, and nothing is lost.
+- **Lanterns.** Every day with a session lights one, and lanterns in a row are your streak. A rest day never breaks it, and a jar of lamp oil, earned every seven days, saves a day you missed.
 - **Raids.** From the second age the witch's Brambles row over once a day. They jump off the boats and swarm the beach, and your fighters meet them with spears, arrows, cannonballs and lightning. Build walls and watchtowers, hire fighters, tap raiders to throw sparks, and spend energy on three powers: a barrage, a rally and a blinding flash. They can take goods and damage buildings, never your currencies, levels or settlers.
 - **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
 - **The island keeps your time.** Sunrise, sunset and seasons follow your device.
@@ -54,7 +55,12 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 
 ## Accounts and rankings
 
-On the live site, press the cup at the top to make an account. You can also play without one: the village is then saved in your browser, with a backup in Settings. With an account players get the same village on every device, a unique village name, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Accounts run on Firebase. For your own copy of the game, make your own free project ([SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)) or empty `js/config.js`.
+On the live site, press the cup at the top to make an account. You can also play without one: the village is then saved in your browser, with a backup in Settings. With an account players get the same village on every device, a unique village name, friends, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Accounts run on Firebase. For your own copy of the game, make your own free project ([SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)) or empty `js/config.js`.
+
+- **Friends.** Find a village by its name and ask. Friends see each other's streaks, visit, and send each other lines. Anybody can be blocked or reported. Only friends can write to each other, and typing is for adults only (and off on the live site).
+- **Phone first.** The village and the journal live on the player's device. The account holds one small compressed copy, sent after each session.
+- **Who may do what** is decided by [server/firestore.rules](server/firestore.rules). `node tools/rules/test.js` checks it: 170 things a player may or may not do.
+- [Privacy](https://kamranmef.github.io/deedholm/privacy.html) and [terms](https://kamranmef.github.io/deedholm/terms.html).
 
 ## Put it on your phone
 
@@ -86,8 +92,10 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
-| `js/store.js`, `js/cloud.js` | Saving and sync; accounts, server-timed sessions, rankings |
+| `js/store.js`, `js/cloud.js` | Saving on the device and the copy in the account; server-timed sessions, rankings, friends |
+| `js/pals.js` | The friends page, messages, blocking and reporting |
 | `server/firestore.rules` | What each player may read and write |
+| `tools/rules/` | A small engine that runs the rules file in Node, and its tests |
 | `js/content.js`, `js/extra.js` | Names, villager lines, visitors, keepsakes, the witch's letters |
 | `tools/art/` | The Blender scripts that sculpt everything in `models/` (`pip install bpy numpy`, then for example `python3 folk.py` in that folder) |
 | `tools/sound/` | The script that cuts and packs the recordings |
@@ -95,6 +103,10 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 
 To change how long the game lasts, edit `WEEKS` in `js/rules.js`: every price is worked out from it. After changing any file, bump `VERSION` in `sw.js` so installed copies update.
 
+## Licence
+
+Copyright (c) 2026-2027 Kamranmef, all rights reserved. Play it, read the code and learn from it; ask before you copy or publish any of it. The details are in [LICENSE](LICENSE).
+
 ## Credits
 
-[three.js](https://threejs.org) (MIT), [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0), [Figtree](https://github.com/erikdkennedy/figtree) and [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) (SIL Open Font License). Licence texts are in `licences/`. The recorded sounds are all public domain (CC0): who made each one is in [sound/CREDITS.md](sound/CREDITS.md).
+[three.js](https://threejs.org) (MIT), [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [Figtree](https://github.com/erikdkennedy/figtree) and [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) (SIL Open Font License). Licence texts are in `licences/`. The recorded sounds are all public domain (CC0): who made each one is in [sound/CREDITS.md](sound/CREDITS.md).

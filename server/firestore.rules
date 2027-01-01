@@ -9,16 +9,92 @@ service cloud.firestore {
     function stretch(k) { return {'workout': 10800000, 'study': 7200000, 'project': 7200000, 'work': 18000000}[k]; }
     function rate(k) { return {'workout': 20, 'study': 12, 'project': 12, 'work': 6}[k]; }
 
-    // The village itself: private to its owner.
+    // The backup: village and journal squeezed into one small document, private to its owner. One per player, so nobody can fill the store.
+    match /packs/{uid} {
+      function pack(d) {
+        return d.keys().hasOnly(['rev', 'dev', 'v', 'z', 'at']) && d.rev is int && d.dev is string && d.dev.size() < 40 && d.v == 1
+          && d.z is bytes && d.z.size() < 900000 && d.at == request.time;
+      }
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && pack(request.resource.data);
+    }
+
+    // How versions up to 3.6 kept the village. The game moves it into packs and deletes it here.
     match /saves/{uid} {
       allow read, delete: if mine(uid);
       allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['rev', 'data', 'at'])
-        && request.resource.data.rev is int && request.resource.data.data is string && request.resource.data.data.size() < 500000;
+        && request.resource.data.rev is int && request.resource.data.data is string && request.resource.data.data.size() < 300000;
       match /logs/{month} {
         allow read, delete: if mine(uid);
-        allow create, update: if mine(uid) && month.matches('^[0-9]{4}-[0-9]{2}$') && request.resource.data.keys().hasOnly(['data'])
-          && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+        allow create, update: if mine(uid) && month.matches('^(2026-1[0-2]|2027-(0[1-9]|1[0-2]))$') && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 300000;
       }
+    }
+
+    // The age group a player gave, and the terms they agreed to. Nobody else can read it. It decides who may type messages.
+    match /people/{uid} {
+      function person(d) { return d.keys().hasOnly(['age', 'terms', 'at']) && d.age in ['teen', 'adult'] && d.terms is int; }
+      allow get, delete: if mine(uid);
+      allow create: if mine(uid) && person(request.resource.data) && request.resource.data.at == request.time;
+      allow update: if mine(uid) && person(request.resource.data)
+        && ((request.resource.data.age == resource.data.age && request.resource.data.at == resource.data.at)
+          || (resource.data.age == 'teen' && now() - resource.data.at.toMillis() > 2592000000 && request.resource.data.at == request.time));
+    }
+
+    // Who a player has blocked. The blocked player is not told.
+    match /blocks/{uid} {
+      allow get, delete: if mine(uid);
+      allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['l']) && request.resource.data.l is map && request.resource.data.l.size() <= 200;
+    }
+    function blocked(by, who) { return exists(/databases/$(database)/documents/blocks/$(by)) && who in get(/databases/$(database)/documents/blocks/$(by)).data.l; }
+
+    // Two players who are friends, or one who has asked, and the last forty messages between them. Only those two can read it.
+    match /pals/{id} {
+      function me() { return request.auth.uid; }
+      function other(d) { return d.u[0] == me() ? d.u[1] : d.u[0]; }
+      function myName() { return get(/databases/$(database)/documents/ranks/$(me())).data.name; }
+      function age(uid) { return get(/databases/$(database)/documents/people/$(uid)).data.age; }
+      function adults(d) { return age(d.u[0]) == 'adult' && age(d.u[1]) == 'adult'; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function asking(d) {
+        return d.keys().hasOnly(['u', 'by', 'ok', 'w', 'n', 'm', 'rd', 'at']) && d.u is list && d.u.size() == 2 && d.u[0] < d.u[1] && id == d.u[0] + '_' + d.u[1]
+          && me() in d.u && d.by == me() && d.ok == false && d.w == false && d.m == [] && d.rd == {} && d.n.keys().hasOnly([me()]) && d.n[me()] == myName() && d.at == request.time
+          && exists(/databases/$(database)/documents/people/$(me())) && exists(/databases/$(database)/documents/ranks/$(other(d))) && !blocked(other(d), me());
+      }
+      // w says whether the two may type to each other: only if both said they are 18 or over.
+      function accepting(o, d) {
+        return o.ok == false && d.ok == true && o.by != me() && changed().hasOnly(['ok', 'w', 'n', 'at']) && d.at == request.time
+          && d.n.diff(o.n).affectedKeys().hasOnly([me()]) && d.n[me()] == myName() && d.w is bool
+          && exists(/databases/$(database)/documents/people/$(me())) && (d.w == false || adults(d));
+      }
+      // A message goes on the end, in the sender's own name and at the right time. Nothing said before can be changed.
+      function saying(o, d) {
+        let x = d.m[d.m.size() - 1];
+        let n = o.m.size();
+        return o.ok == true && changed().hasOnly(['m', 'at']) && d.at == request.time
+          && ((n < 40 && d.m == o.m.concat([x])) || (n >= 40 && d.m == o.m[1:n].concat([x])))
+          && x.f == me() && x.t is int && x.t > now() - 120000 && x.t < now() + 120000 && (n == 0 || o.m[n - 1].f != me() || x.t - o.m[n - 1].t > 600)
+          && ((x.keys().hasOnly(['f', 't', 'p']) && x.p is int && x.p >= 0 && x.p < 60)
+            || (o.w == true && x.keys().hasOnly(['f', 't', 'w']) && x.w is string && x.w.matches('^[^\\n\\r]{1,200}$') && !x.w.lower().matches('.*(https?:|www[.]).*')));
+      }
+      function reading(o, d) { return o.ok == true && changed().hasOnly(['rd']) && d.rd.diff(o.rd).affectedKeys().hasOnly([me()]) && d.rd[me()] is int && d.rd[me()] < now() + 120000; }
+      function renaming(o, d) { return changed().hasOnly(['n']) && d.n.diff(o.n).affectedKeys().hasOnly([me()]) && d.n[me()] == myName(); }
+      function grownUp(o, d) { return o.ok == true && o.w == false && changed().hasOnly(['w']) && d.w == true && adults(d); }
+      allow read, delete: if request.auth != null && me() in resource.data.u;
+      allow create: if request.auth != null && asking(request.resource.data);
+      allow update: if request.auth != null && me() in resource.data.u
+        && (saying(resource.data, request.resource.data) || reading(resource.data, request.resource.data) || accepting(resource.data, request.resource.data)
+          || renaming(resource.data, request.resource.data) || grownUp(resource.data, request.resource.data));
+    }
+
+    // Reports go to whoever runs the game, in the Firebase console. Players can send them but never read them. One a day about the same player.
+    match /reports/{id} {
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['by', 'about', 'name', 'why', 'note', 'm', 'day', 'at'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.about is string && request.resource.data.about.size() < 60
+        && request.resource.data.day == int(now() / 86400000) && id == request.auth.uid + '_' + request.resource.data.about + '_' + string(request.resource.data.day)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20 && request.resource.data.why in ['unkind', 'unsafe', 'name', 'cheat', 'other']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300 && request.resource.data.m is list && request.resource.data.m.size() <= 20
+        && request.resource.data.at == request.time;
     }
 
     // One running session per player. Start and check-in times are the server's own clock, so they cannot be made up.
@@ -49,7 +125,7 @@ service cloud.firestore {
       allow read, delete: if mine(uid);
       allow create: if request.auth != null && request.auth.uid != uid && request.resource.data.keys().hasOnly(['from', 'name', 'win', 'day', 'at'])
         && request.resource.data.from == request.auth.uid && request.resource.data.day == int(now() / 86400000) && id == request.auth.uid + '_' + string(request.resource.data.day)
-        && request.resource.data.win is bool && request.resource.data.at == request.time && exists(/databases/$(database)/documents/ranks/$(uid))
+        && request.resource.data.win is bool && request.resource.data.at == request.time && exists(/databases/$(database)/documents/ranks/$(uid)) && !blocked(uid, request.auth.uid)
         && request.resource.data.name == get(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.name;
     }
 
@@ -58,11 +134,12 @@ service cloud.firestore {
       function today() { return int(now() / 86400000); }
       function week() { return int((today() + 3) / 7); }
       function face(d) {
-        return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'early', 'bench', 'squat', 'dead', 'at'])
+        return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'early', 'bench', 'squat', 'dead', 'streak', 'sd', 'at'])
           && d.name is string && d.name.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{1,18}[\\p{L}\\p{N}]$') && d.key == d.name.lower().replace('[ _-]', '')
           && getAfter(/databases/$(database)/documents/names/$(d.key)).data.uid == uid
           && d.age is int && d.age >= 1 && d.age <= 7 && d.prog is int && d.prog >= 0 && d.prog <= 1000 && d.snap is string && d.snap.size() < 16000
           && d.bench is int && d.bench >= 0 && d.bench <= 360 && d.squat is int && d.squat >= 0 && d.squat <= 500 && d.dead is int && d.dead >= 0 && d.dead <= 520
+          && d.get('streak', 0) is int && d.get('streak', 0) >= 0 && d.get('streak', 0) < 10000 && d.get('sd', 0) is int
           && d.hide is bool && d.at == request.time;
       }
       function oldNameFreed(o, d) { return o.key == d.key || !existsAfter(/databases/$(database)/documents/names/$(o.key)); }
@@ -90,6 +167,22 @@ service cloud.firestore {
       allow update: if mine(uid) && face(request.resource.data) && oldNameFreed(resource.data, request.resource.data)
         && (same(resource.data, request.resource.data) || earned(resource.data, request.resource.data) || before(resource.data, request.resource.data));
       allow delete: if mine(uid);
+    }
+
+    // The rankings in one document, so that looking at them costs one read instead of sixty. Each player can write one line, and only if it says the same as their own entry in ranks.
+    match /board/main {
+      function row(r) {
+        return r.name + '|' + string(r.age) + '|' + string(r.prog) + '|' + string(r.total) + '|' + string(r.wkey) + '|' + string(r.bench) + '|' + string(r.squat)
+          + '|' + string(r.dead) + '|' + string(r.get('streak', 0)) + '|' + string(r.get('sd', 0));
+      }
+      function mineOnly(p, was) {
+        let uid = request.auth.uid;
+        return p.diff(was).affectedKeys().hasOnly([uid])
+          && (!(uid in p) || (getAfter(/databases/$(database)/documents/ranks/$(uid)).data.hide == false && p[uid] == row(getAfter(/databases/$(database)/documents/ranks/$(uid)).data)));
+      }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['p']) && mineOnly(request.resource.data.p, {});
+      allow update: if request.auth != null && request.resource.data.keys().hasOnly(['p']) && mineOnly(request.resource.data.p, resource.data.p);
     }
   }
 }

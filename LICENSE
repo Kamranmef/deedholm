@@ -1,0 +1,25 @@
+Deedholm
+Copyright (c) 2026-2027 Kamranmef. All rights reserved.
+
+You are welcome to play the game, to read this code and learn from it, and to
+view and fork this repository on GitHub, as GitHub's terms allow.
+
+Without written permission from the copyright holder you may not copy, publish,
+host, sell or otherwise distribute the game, its code, story, characters, art
+or music, or any part of them, changed or unchanged, or use the name Deedholm
+for something else.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+Parts made by others keep their own licences, which are in the folder
+"licences":
+
+  three.js                      MIT
+  Firebase JavaScript SDK       Apache License 2.0
+  fflate                        MIT
+  Figtree and Grenze Gotisch    SIL Open Font License 1.1
+
+The recorded sounds are in the public domain (CC0). Who made each one is listed
+in sound/CREDITS.md.
