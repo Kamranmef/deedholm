@@ -18,6 +18,11 @@ N.has = k => !!buf[k];
 /* a hammer has just come down on the map */
 let struck = -9; N.hit = (x, z, E) => { if (!N.on || !out || !ac || N.quiet) return; struck = ac.currentTime; const [v, p] = at(E || last, x, z, 1.6); if (v * near < .03 && far > .8 && Math.random() < .5) return; N.shot(pick(['ham1', 'ham2', 'ham3']), out, { v: v * (.16 + near * near * .95) * rnd(.42, .62), pan: p, cut: 1100 * Math.pow(18, near), rate: rnd(.92, 1.05) }); };
 
+/* a cat says something */
+let mewed = -9; N.pet = (k, x, z, size) => { if (k === 'purr') return purring(x, z); if (k !== 'mew' || !N.on || !out || !ac || N.quiet || ac.currentTime - mewed < 2.5) return; const [v, p] = at(last, x, z, 2); if (v * near < .05) return; mewed = ac.currentTime; N.shot(pick(['mew1', 'mew2', 'mew3']), out, { v: v * (.1 + near * .34), pan: p, cut: 1500 * Math.pow(10, near), rate: rnd(1, 1.14) * (size < 1 ? 1.28 : 1) }); };
+/* a cat being stroked: the purr runs for as long as somebody keeps saying so */
+let purrT = 0; function purring(x, z) { if (!N.on || !out || N.quiet) return; const [v, p] = at(last, x, z, 1.5); purrT = ac.currentTime; set('purr', v * near * near * .85, 700 + near * 6000, p); }
+
 /* ---------- Playing one recording ---------- */
 N.shot = (k, to, o) => { o = o || {}; const b = buf[k]; if (!b || !ac) return false; const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = b; s.playbackRate.value = o.rate || 1; g.gain.value = o.v === undefined ? 1 : o.v; f.type = 'lowpass'; f.frequency.value = o.cut || 18000; s.connect(f); f.connect(g); if (p) { p.pan.value = clamp(o.pan || 0, -.85, .85); g.connect(p); p.connect(to); } else g.connect(to); s.start(ac.currentTime + (o.at || 0)); return true; };
 function loop(k) {
@@ -57,6 +62,7 @@ N.step = (E, dt) => {
   if (song > .1) every('bird', 3 / (.4 + song), 9 / (.4 + song), dt, () => { const t = E.trees.length ? pick(E.trees) : [E.x, E.z], [v, p] = at(E, t[0], t[1], 3); say(pick(['bird1', 'bird2', 'bird3', 'bird1', 'coo']), (.1 + v * up * .36) * (E.season === 'winter' ? .5 : 1), p, { rate: rnd(.92, 1.1) }); });
   if (day > .4 && E.season === 'winter') every('crow', 14, 34, dt, () => say('crow', .08 + near * .12, rnd(-.8, .8))); if (day > .4 && !wet) every('gull', 9, 26, dt, () => say(pick(['gull1', 'gull2']), (.05 + sh * .2) * (.5 + near * .6), rnd(-.8, .8), { cut: 2500 + near * 6000 }));
   set('crickets', E.season === 'winter' || wet ? 0 : E.night * (.1 + near * .22) * (E.season === 'summer' ? 1.2 : .8), 5000 + near * 9000, trp * .3);
+  if (L.purr && now - purrT > .3) set('purr', 0, 900, 0);
   /* wind in the trees, following the same gusts that bend them */
   const gust = .5 + .5 * Math.sin(E.x * .37 + E.z * .23 - E.clock * 1.15); set('wind', (.07 + far * .07 + tr * near * .16) * (.55 + gust * .9) * (E.season === 'winter' || E.season === 'autumn' ? 1.35 : 1), 500 + near * 1500 + gust * 900, Math.sin(E.clock * .2) * .4); set('rain', wet * (.22 + near * .2), 1600 + near * 7000, 0);
   /* animals in their pens */

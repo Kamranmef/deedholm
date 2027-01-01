@@ -43,6 +43,8 @@ S={
  'crow':lambda:shot('bird-crow-02.ogg',0,1.6),'gull1':lambda:shot('gv/gull_01.ogg'),'gull2':lambda:shot('gv/gull_04.ogg'),
  'hen':lambda:shot('chicken-03.ogg'),'sheep1':lambda:shot('sheep-01.ogg'),'sheep2':lambda:shot('sheep-03.ogg'),'horse':lambda:shot('horse-whinny-01.ogg'),
  'cow':lambda:shot('esc/3-163727-A-3.wav',0,2.2),
+ 'purr':lambda:loop('gv/purr_misha.wav',6.4,['Purr','Cat'],bad=['Speech','Music'],xf=1.1,af='highpass=f=35',rms=.1,sr=16000,q='24k'),
+ 'mew1':lambda:shot('esc/5-177614-A-5.wav',.3,.86,af='highpass=f=180',peak=.7),'mew2':lambda:shot('esc/2-110010-A-5.wav',0,.62,af='highpass=f=180',peak=.7),'mew3':lambda:shot('esc/5-256452-A-5.wav',0,.9,af='highpass=f=180',peak=.7),
  'talk1':lambda:shot('gv/mumble_female_02.ogg'),'talk2':lambda:shot('gv/mumble_female_04.ogg'),'talk3':lambda:shot('gv/mumble_male_06.ogg'),'talk4':lambda:shot('gv/mumble_male_02.ogg'),'hum':lambda:shot('gv/hum_female_01.ogg'),
  'laugh1':lambda:shot('gv/laugh_male_01.ogg'),'laugh2':lambda:shot('gv/laugh_female_04.ogg'),
  'shout1':lambda:shot('gv/shout_male_01.ogg'),'shout2':lambda:shot('gv/shout_male_02.ogg'),'shout3':lambda:shot('gv/shout_female_01.ogg'),'shout4':lambda:shot('gv/hey_female_06.ogg'),

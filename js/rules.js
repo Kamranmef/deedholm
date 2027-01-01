@@ -97,14 +97,61 @@ const addDays = (k, n) => { const d = new Date(fromKey(k)); d.setDate(d.getDate(
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const rng = seed => { let a = typeof seed === 'string' ? hash(seed) : seed; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
+/* ---------- Roads ----------
+   Players lay these themselves, one tile at a time, for a little timber. Roads start at the Hearth, and a building works once it touches one that leads there.
+   S.road holds one bit for every tile: 16 rows of 4 hex digits. null is a village without roads of its own (made up, or sent by an older version): there everything counts as joined. */
+const NO_ROAD = '0'.repeat(64), ROAD_COST = { land: 2, stream: 10 }, WAY = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+const inSquare = (x, y) => x >= HX - 1 && x <= HX + 2 && y >= HY - 1 && y <= HY + 2;
+const roadOn = (S, x, y) => !!S.road && inGrid(x, y) && !!(parseInt(S.road[y * 4 + (x >> 2)], 16) >> (3 - (x & 3)) & 1);
+const withRoad = (road, x, y, on) => { const i = y * 4 + (x >> 2), v = parseInt(road[i], 16), m = 1 << (3 - (x & 3)); return road.slice(0, i) + (on ? v | m : v & ~m).toString(16) + road.slice(i + 1); };
+const roadList = S => { const o = []; if (S.road) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (roadOn(S, x, y)) o.push([x, y]); return o; };
+const goodRoad = r => typeof r === 'string' && /^[0-9a-f]{64}$/.test(r);
+/* a bridge runs from west to east, so a stream is stepped onto from the side */
+const steps = (x, y, X, Y) => x !== X || (tile(x, y) !== 'stream' && tile(X, Y) !== 'stream');
+const roadPrice = (x, y) => ROAD_COST[tile(x, y)] || 0;
+function canRoad(S, x, y, occ) { const t = tile(x, y); if (t === 'sea') return 'That is the sea.'; if (ringOf(x, y) > S.land) return 'That land has not been cleared yet.'; if ((occ || occupancy(S))[x + ',' + y]) return 'Something stands there.'; return ''; }
+/* every road tile that leads to the Hearth (and the Hearth itself), and every building that touches one. Worked out again only when a road or a building has changed */
+const joinMemo = new WeakMap();
+function joins(S) {
+  let sig = S.road || ''; for (const b of S.b) sig += '|' + b.i + ',' + b.x + ',' + b.y + (b.ok ? '+' : ''); const old = joinMemo.get(S); if (old && old.sig === sig) return old;
+  const on = new Set(), q = [], ids = new Set(); for (let y = HY; y <= HY + 1; y++) for (let x = HX; x <= HX + 1; x++) { on.add(x + ',' + y); q.push([x, y]); }
+  while (q.length) { const [x, y] = q.pop(); for (const [a, b] of WAY) { const X = x + a, Y = y + b, k = X + ',' + Y; if (!on.has(k) && roadOn(S, X, Y) && steps(x, y, X, Y)) { on.add(k); q.push([X, Y]); } } }
+  for (const b of S.b) if (!S.road || b.ok || b.t === 'hearth' || tilesOf(b).some(([x, y]) => WAY.some(([c, d]) => on.has((x + c) + ',' + (y + d)) && steps(x, y, x + c, y + d)))) ids.add(b.i);
+  const o = { sig, on, ids }; joinMemo.set(S, o); return o;
+}
+const joined = (S, b) => !S.road || joins(S).ids.has(b.i), idle = (S, b) => !!b.hurt || !joined(S, b), cutOff = S => S.road ? S.b.filter(b => !joined(S, b)) : [];
+function layRoad(S, logs, x, y, now) { if (!S.road) S.road = NO_ROAD; if (roadOn(S, x, y)) return ''; const e = canRoad(S, x, y); if (e) return e; tick(S, now); const c = { timber: roadPrice(x, y) }; if (!canPay(S, logs, c)) return `You need ${c.timber} timber for that.`; pay(S, c); S.road = withRoad(S.road, x, y, 1); return ''; }
+function liftRoad(S, x, y, now) { if (!roadOn(S, x, y)) return 'There is no road there.'; tick(S, now); S.road = withRoad(S.road, x, y, 0); S.goods.timber += roadPrice(x, y); return ''; }
+/* The cheapest way from the roads there are to one building, as a list of tiles still to be laid, or null if there is no way.
+   Turns cost a little, so roads run straight, and passing other doors costs a little less, so one road serves several */
+function wayTo(S, want, occ, shy) {
+  occ = occ || occupancy(S); const J = joins(S), D = {}, from = {}, heap = [], put = (d, x, y, w, f) => { const k = x + ',' + y + ',' + w; if (D[k] === undefined || d < D[k] - 1e-9) { D[k] = d; from[k] = f; heap.push([d, x, y, w]); } };
+  for (const k of J.on) { const [x, y] = k.split(',').map(Number); put(0, x, y, -1, null); }
+  const ends = new Set(); for (const b of want) for (const [x, y] of tilesOf(b)) for (const [a, c] of WAY) if (steps(x, y, x + a, y + c)) ends.add((x + a) + ',' + (y + c));
+  while (heap.length) {
+    let m = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[m][0]) m = i; const [d, x, y, w] = heap.splice(m, 1)[0], k = x + ',' + y + ',' + w; if (d > D[k] + 1e-9) continue;
+    if (ends.has(x + ',' + y)) { const out = []; let c = k; while (c) { const [a, b] = c.split(',').map(Number); if (!J.on.has(a + ',' + b) && !roadOn(S, a, b)) out.push([a, b]); c = from[c]; } return out.reverse(); }
+    WAY.forEach(([a, b], i) => { const X = x + a, Y = y + b; if (!inGrid(X, Y) || !steps(x, y, X, Y)) return; const has = roadOn(S, X, Y); if (!has && canRoad(S, X, Y, occ)) return; const by = shy ? WAY.filter(([c, e]) => shy.has((X + c) + ',' + (Y + e))).length : 0; put(d + (has ? 1 : (tile(X, Y) === 'stream' ? 40 : 10) - Math.min(3, by * 1.5)) + (w >= 0 && w !== i ? 3 : 0), X, Y, i, k); });
+  }
+  return null;
+}
+/* tidy roads for a village that has none: always the nearest building next, so the whole net stays short. What cannot be reached (walled in by its neighbours) keeps an old footpath: ok */
+function autoRoads(S) {
+  const Q = { road: NO_ROAD, land: S.land, deco: S.deco, b: S.b.map(b => ({ i: b.i, t: b.t, x: b.x, y: b.y })) }, occ = occupancy(Q), lost = []; let left = Q.b.filter(b => !joined(Q, b));
+  while (left.length) { const shy = new Set(); for (const b of left) for (const [x, y] of tilesOf(b)) shy.add(x + ',' + y); const way = wayTo(Q, left, occ, shy); if (!way) { lost.push(...left.map(b => b.i)); break; } for (const [x, y] of way) Q.road = withRoad(Q.road, x, y, 1); const n = left.length; left = left.filter(b => !joined(Q, b)); if (left.length === n) { lost.push(...left.map(b => b.i)); break; } }
+  return { road: Q.road, lost };
+}
+/* a village from before there were roads gets them for free. Also puts right a road under a building, which an older version on another device could have left */
+function mendRoads(S) { if (!goodRoad(S.road)) { const o = autoRoads(S); S.road = o.road; for (const b of S.b) if (o.lost.includes(b.i)) b.ok = 1; return true; } for (const k in occupancy(S)) { const [x, y] = k.split(',').map(Number); if (roadOn(S, x, y)) S.road = withRoad(S.road, x, y, 0); } return false; }
+
 /* ---------- State ---------- */
 function fresh(now) {
   return {
     v: 1, rev: 0, name: '', born: now, targets: Object.fromEntries(KIND.map(k => [k, KINDS[k].target])),
     spent: { brawn: 0, insight: 0, craft: 0, coin: 0 }, bonus: { brawn: 130, insight: 90, craft: 80, coin: 110 },
-    goods: { food: 30, timber: 40, stone: 0, iron: 0, coal: 0, power: 0 }, goodsAt: now,
+    goods: { food: 30, timber: 70, stone: 0, iron: 0, coal: 0, power: 0 }, goodsAt: now,
     age: 1, gate: { brawn: 0, insight: 0, craft: 0, coin: 0 }, land: 0,
-    b: [{ i: 1, t: 'hearth', x: HX, y: HY, l: 1, r: 0 }], next: 2, deco: [], pop: 0, herd: {}, tech: {}, pour: {}, focus: null,
+    b: [{ i: 1, t: 'hearth', x: HX, y: HY, l: 1, r: 0 }], road: NO_ROAD, next: 2, deco: [], pop: 0, herd: {}, tech: {}, pour: {}, focus: null,
     ks: {}, marks: 0, chests: 0, pity: 0, chestN: 0, lit: now + 3 * DAY, boost: {}, rest: {}, notices: null, week: null, visit: null, today: null, custom: {}, flags: {}, best: {},
     ses: null, subs: [], jobs: [], bw: 0, voy: { n: 0, wins: 0, day: '', at: null, met: [], flags: [] }, res: [], wall: 0, army: {}, raid: { from: 0, day: '', hour: 19, tier: 0, wins: 0, losses: 0, n: 0, last: null }, tips: {}, tut: 0, story: {}
   };
@@ -119,7 +166,7 @@ function mods(S) { // every permanent bonus, summed once
     if (f.variety) m.variety += f.variety; if (f.def) m.def += f.def; if (f.chest) m.chest -= f.chest; if (f.animal) m.animals[f.animal] = 1;
   }
   for (const b of S.b) {
-    const d = B[b.t]; if (!d || b.hurt || !b.l) continue;
+    const d = B[b.t]; if (!d || !b.l || idle(S, b)) continue;
     for (const c in d.cur || {}) m.cur[c] += d.cur[c] * b.l;
     for (const g in d.boost || {}) g === 'all' ? m.all += d.boost[g] * b.l : m.good[g] += d.boost[g] * b.l;
     if (d.luck) m.luck += d.luck * b.l; if (b.t === 'radio') m.notice = 4;
@@ -138,20 +185,20 @@ function neighbours(S, b, occ) {
   return o;
 }
 const liked = (S, b, occ) => Math.min(3, neighbours(S, b, occ).filter(q => (B[b.t].likes || []).includes(q.t)).length);
-const workers = b => { const w = B[b.t] && B[b.t].w; return w && b.l && !b.hurt ? w + (b.l >= 5 ? 1 : 0) + (b.l >= 9 ? 1 : 0) : 0; };
-const popCap = (S, m) => { m = m || mods(S); return S.b.filter(b => b.t === 'home' && b.l).reduce((s, b) => s + homeRoom(b.l) + m.room, 0); };
-const herdCap = S => S.b.filter(b => b.t === 'paddock' && b.l).reduce((s, b) => s + 3 + b.l, 0);
+const workers = (b, S) => { const w = B[b.t] && B[b.t].w; return w && b.l && !(S ? idle(S, b) : b.hurt) ? w + (b.l >= 5 ? 1 : 0) + (b.l >= 9 ? 1 : 0) : 0; };
+const popCap = (S, m) => { m = m || mods(S); return S.b.filter(b => b.t === 'home' && b.l && joined(S, b)).reduce((s, b) => s + homeRoom(b.l) + m.room, 0); };
+const herdCap = S => S.b.filter(b => b.t === 'paddock' && b.l && joined(S, b)).reduce((s, b) => s + 3 + b.l, 0);
 const herdSize = S => Object.values(S.herd).reduce((a, b) => a + b, 0);
 
 function rates(S) { // goods per hour while the Hearth is lit
-  const m = mods(S), occ = occupancy(S), need = S.b.reduce((s, b) => s + workers(b), 0), staff = need ? Math.min(1, S.pop / need) : 1;
+  const m = mods(S), occ = occupancy(S), need = S.b.reduce((s, b) => s + workers(b, S), 0), staff = need ? Math.min(1, S.pop / need) : 1;
   const per = {}, by = {}; for (const g of GOOD) per[g] = 0;
   for (const g of GOOD) if (GOODS[g].age <= S.age) per[g] += REF[S.age][g] * .12; // the Hearth folk always gather a little, so nobody can get stuck
-  for (const b of S.b) { const d = B[b.t]; if (!d || !d.out || !b.l || b.hurt) continue; const [g, base] = d.out, v = base * lvMul(b.l) * (.25 + .75 * staff) * (1 + .1 * liked(S, b, occ)) * (1 + m.good[g] + m.all); per[g] += v; by[b.i] = { g, v }; }
+  for (const b of S.b) { const d = B[b.t]; if (!d || !d.out || !b.l || idle(S, b)) continue; const [g, base] = d.out, v = base * lvMul(b.l) * (.25 + .75 * staff) * (1 + .1 * liked(S, b, occ)) * (1 + m.good[g] + m.all); per[g] += v; by[b.i] = { g, v }; }
   for (const k in S.herd) per.food += S.herd[k] * ANIMALS[k].food * (1 + m.good.food + m.all) * (1 + .15 * S.age);
   return { per, by, staff, need };
 }
-function caps(S) { const m = mods(S), hrs = (10 + 1.2 * S.b.filter(b => b.t === 'store').reduce((s, b) => s + b.l, 0)) * (1 + m.cap), o = {}; for (const g of GOOD) o[g] = GOODS[g].age > S.age ? 0 : Math.round(REF[S.age][g] * hrs); return o; }
+function caps(S) { const m = mods(S), hrs = (10 + 1.2 * S.b.filter(b => b.t === 'store' && joined(S, b)).reduce((s, b) => s + b.l, 0)) * (1 + m.cap), o = {}; for (const g of GOOD) o[g] = GOODS[g].age > S.age ? 0 : Math.round(REF[S.age][g] * hrs); return o; }
 function tick(S, now) { // goods are only made while the Hearth is lit, and only up to storage
   const end = Math.min(now, S.lit), hrs = Math.max(0, (end - S.goodsAt) / H), got = {};
   if (hrs > 0) { const r = rates(S).per, c = caps(S); for (const g of GOOD) { const was = S.goods[g], v = Math.max(was, Math.min(c[g], was + r[g] * hrs)); got[g] = v - was; S.goods[g] = v; } }
@@ -248,7 +295,7 @@ function streakMark(S, k) { let got = 0; for (const m of MARKS) if (k.best >= m 
 function addLog(S, logs, d, now, rand) {
   rand = rand || Math.random; tick(S, now); roll(S, now);
   if (!d.timed) return null; // only time from the clock counts
-  const log = { id: d.id || now.toString(36) + Math.floor(rand() * 1296).toString(36), k: d.k, a: d.a, m: Math.max(1, Math.round(d.m)), f: d.f, d: d.d, t: d.t || now, n: d.n || '', x: d.x || null, amt: d.amt || 0 }; for (const k of ["g", "st", "job", "sub"]) if (d[k]) log[k] = d[k]; if (S.bw && d.x) log.bw = S.bw;
+  const log = { id: d.id || now.toString(36) + Math.floor(rand() * 1296).toString(36), k: d.k, a: d.a, m: Math.max(1, Math.round(d.m)), f: d.f, d: d.d, t: d.t || now, n: d.n || '', x: d.x || null, amt: d.amt || 0 }; for (const k of ["g", "st", "job", "sub"]) if (d[k]) log[k] = d[k]; if (S.dev) log.v = 1; if (S.bw && d.x) log.bw = S.bw;
   const before = streak(S, logs, now), parts = bonuses(S, logs, log, now), m = mods(S), inspired = rand() < m.luck, wasCold = now > S.lit;
   const old = bests(logs, null, S.bw), fresh = bests([log], null, S.bw), prs = Object.keys(fresh).filter(k => old[k] && fresh[k].t === old[k].t && fresh[k].v > old[k].v + 1e-6).map(k => ({ e: fresh[k].e, was: old[k], now: fresh[k] }));
   log.b = Math.round(baseFor(S, logs, log)); log.q = 1 + parts.reduce((s, p) => s + p[1], 0); if (inspired) log.q *= 1.5; if (prs.length) { log.q += Math.min(.2, .1 * prs.length); parts.push(['Personal best', Math.min(.2, .1 * prs.length)]); }
@@ -262,7 +309,7 @@ function addLog(S, logs, d, now, rand) {
 function editLog(S, logs, id, ch) { const l = logs.find(x => x.id === id); if (!l) return null; for (const k of ["a", "n", "x", "amt", "f", "st", "job", "sub"]) if (k in ch) l[k] = ch[k]; return l; } // the time and the day cannot be edited
 /* paid work in a month ('2026-12'), by who it was for */
 function payMonth(logs, m) { const by = {}; for (const l of live(logs)) { if (l.k !== 'work' || l.d.slice(0, 7) !== m || l.j) continue; const j = l.job || { i: '', n: 'No company set', r: 0 }, k = j.i || j.n, o = by[k] = by[k] || { i: j.i, n: j.n, min: 0, amt: 0, rates: {}, days: {}, l: [] }; const a = l.amt || l.m / 60 * (j.r || 0); o.n = j.n; o.min += l.m; o.amt += a; if (j.r) o.rates[j.r] = (o.rates[j.r] || 0) + l.m; o.days[l.d] = 1; o.l.push(l); } const list = Object.values(by).sort((a, b) => b.amt - a.amt || b.min - a.min); return { list, min: list.reduce((s, o) => s + o.min, 0), amt: list.reduce((s, o) => s + o.amt, 0) }; }
-function restDay(S, now) { roll(S, now); const k = dayKey(now); if (S.rest[k]) return 0; const wk = weekKey(now), n = Object.keys(S.rest).filter(d => weekKey(fromKey(d)) === wk).length; if (n >= 3) return -1; tick(S, now); S.rest[k] = 1; S.lit = Math.max(S.lit, now + 48 * H); S.goodsAt = now; const bath = S.b.find(b => b.t === 'bath'), v = 10 + (bath ? 2 * bath.l : 0); S.bonus.brawn += v; return v; }
+function restDay(S, now) { roll(S, now); const k = dayKey(now); if (S.rest[k]) return 0; const wk = weekKey(now), n = Object.keys(S.rest).filter(d => weekKey(fromKey(d)) === wk).length; if (n >= 3) return -1; tick(S, now); S.rest[k] = 1; S.lit = Math.max(S.lit, now + 48 * H); S.goodsAt = now; const bath = S.b.find(b => b.t === 'bath' && joined(S, b)), v = 10 + (bath ? 2 * bath.l : 0); S.bonus.brawn += v; return v; }
 
 /* ---------- Daily and weekly ---------- */
 const NOTICES = [
@@ -320,13 +367,16 @@ const owned = (S, t) => S.b.filter(b => b.t === t).length;
 const unlocked = (S, t) => S.age >= B[t].age && (!B[t].tech || S.tech[B[t].tech]);
 function canPlace(S, t, x, y, skip) {
   const size = B[t] ? B[t].size : 1, occ = occupancy(S, skip), ts = []; for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) ts.push([x + i, y + j]);
-  for (const [a, b] of ts) { if (tile(a, b) !== 'land') return 'That is water.'; if (ringOf(a, b) > S.land) return 'That land has not been cleared yet.'; if (occ[a + ',' + b]) return 'Something is already there.'; if (a >= HX - 1 && a <= HX + 2 && b >= HY - 1 && b <= HY + 2) return 'Keep the ring around the Hearth clear.'; }
+  for (const [a, b] of ts) { if (tile(a, b) !== 'land') return 'That is water.'; if (ringOf(a, b) > S.land) return 'That land has not been cleared yet.'; if (occ[a + ',' + b]) return 'Something is already there.'; if (roadOn(S, a, b)) return 'A road runs here. Take it up first, or pick another spot.'; if (inSquare(a, b)) return 'Keep the ring around the Hearth clear.'; }
   const p = B[t] && B[t].place; if (p === 'shore' && !ts.some(([a, b]) => near(a, b, 'sea'))) return 'This needs a spot by the sea.'; if (p === 'stream' && !ts.some(([a, b]) => near(a, b, 'stream'))) return 'This needs a spot beside the stream.';
   return '';
 }
+/* a new building does best beside a road, and must not wall off ground that roads still have to cross */
+const openGround = occ => { const seen = new Set(), q = []; for (let y = HY - 1; y <= HY + 2; y++) for (let x = HX - 1; x <= HX + 2; x++) { seen.add(x + ',' + y); q.push([x, y]); } while (q.length) { const [x, y] = q.pop(); for (const [a, b] of WAY) { const X = x + a, Y = y + b, k = X + ',' + Y; if (!seen.has(k) && tile(X, Y) !== 'sea' && !occ[k] && steps(x, y, X, Y)) { seen.add(k); q.push([X, Y]); } } } return seen; };
+function roadside(S, t, x, y, occ, all) { const J = joins(S), own = tilesOf({ t, x, y }), o = { ...occ }; for (const [a, b] of own) o[a + ',' + b] = 1; const open = openGround(o); let v = 0; for (const k of all) if (!open.has(k) && !o[k]) v -= 1.5; if (!own.some(([a, b]) => WAY.some(([c, d]) => open.has((a + c) + ',' + (b + d))))) v -= 20; if (own.some(([a, b]) => WAY.some(([c, d]) => J.on.has((a + c) + ',' + (b + d))))) v += 2.5; return v; }
 function spotFor(S, t) { // best free spot, preferring liked neighbours, then closeness to the Hearth
-  let best = null; const occ = occupancy(S); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!canPlace(S, t, x, y)) {
-    const d = Math.hypot(x - 7.5, y - 7.5), likes = B[t] ? liked(S, { i: -1, t, x, y }, occ) : 0, crowd = B[t] ? neighbours(S, { i: -1, t, x, y }, occ).length : 0, s = Math.min(2, likes) * 2.2 - d - crowd * 1.15 - (B[t] && !B[t].place && near(x, y, 'stream') ? 2 : 0); if (!best || s > best.s) best = { x, y, s };
+  let best = null; const occ = occupancy(S), all = B[t] && S.road ? openGround(occ) : null; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!canPlace(S, t, x, y)) {
+    const d = Math.hypot(x - 7.5, y - 7.5), likes = B[t] ? liked(S, { i: -1, t, x, y }, occ) : 0, crowd = B[t] ? neighbours(S, { i: -1, t, x, y }, occ).length : 0, s = Math.min(2, likes) * 2.2 - d - crowd * 1.15 + (B[t] && S.road ? roadside(S, t, x, y, occ, all) : 0) - (B[t] && !B[t].place && near(x, y, 'stream') ? 2 : 0); if (!best || s > best.s) best = { x, y, s };
   } return best;
 }
 const CREW_MSG = S => `All ${crews(S)} building crews are busy. Wait, or hurry one along with Brawn.`;
@@ -336,10 +386,10 @@ function raise(S, logs, t, x, y, now) {
   if (busy(S).length >= crews(S)) return CREW_MSG(S);
   const ms = buildTime(S, t, 1); pay(S, c); S.b.push({ i: S.next++, t, x, y, l: 0, r: null, up: { to: 1, t0: now, t1: now + ms } }); S.today.built++; return '';
 }
-function improve(S, logs, i, now) { tick(S, now); roll(S, now); const b = S.b.find(q => q.i === i); if (!b || b.t === 'hearth') return 'Nothing to improve.'; if (b.up) return 'Work is already under way here.'; if (b.hurt) return 'Repair it first.'; if (b.l >= cap(b.t, S.age)) return S.age < 7 ? 'The next age unlocks more levels.' : 'Fully built.'; const c = cost.level(b.t, b.l + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; if (busy(S).length >= crews(S)) return CREW_MSG(S); pay(S, c); b.up = { to: b.l + 1, t0: now, t1: now + buildTime(S, b.t, b.l + 1) }; S.today.built++; return ''; }
+function improve(S, logs, i, now) { tick(S, now); roll(S, now); const b = S.b.find(q => q.i === i); if (!b || b.t === 'hearth') return 'Nothing to improve.'; if (b.up) return 'Work is already under way here.'; if (b.hurt) return 'Repair it first.'; if (!joined(S, b)) return 'Lay a road to it first.'; if (b.l >= cap(b.t, S.age)) return S.age < 7 ? 'The next age unlocks more levels.' : 'Fully built.'; const c = cost.level(b.t, b.l + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; if (busy(S).length >= crews(S)) return CREW_MSG(S); pay(S, c); b.up = { to: b.l + 1, t0: now, t1: now + buildTime(S, b.t, b.l + 1) }; S.today.built++; return ''; }
 const fixCost = (S, b) => { const o = {}, g = S.age < 3 ? ['timber'] : ['timber', 'stone']; for (const k of g) o[k] = nice(REF[S.age][k] * 2); return o; };
 function repair(S, logs, i, now) { tick(S, now); const b = S.b.find(q => q.i === i); if (!b || !b.hurt || b.up) return 'Nothing to repair.'; const c = fixCost(S, b); if (!canPay(S, logs, c)) return 'Not enough goods yet.'; pay(S, c); b.up = { to: b.l, fix: 1, t0: now, t1: now + [0, 2, 6, 12, 18, 24, 30, 36][S.age] * MIN }; return ''; }
-function move(S, i, x, y) { const b = S.b.find(q => q.i === i) || S.deco.find(q => q.i === i); if (!b || b.t === 'hearth') return 'That stays put.'; const e = canPlace(S, b.t, x, y, i); if (e) return e; b.x = x; b.y = y; return ''; }
+function move(S, i, x, y) { const b = S.b.find(q => q.i === i) || S.deco.find(q => q.i === i); if (!b || b.t === 'hearth') return 'That stays put.'; const e = canPlace(S, b.t, x, y, i); if (e) return e; if (b.x !== x || b.y !== y) delete b.ok; b.x = x; b.y = y; return ''; }
 function buyDeco(S, logs, t, x, y, now) { const c = { coin: DECO[t].cost }; if (S.age < DECO[t].age) return 'Not unlocked yet.'; if (S.deco.length >= 60) return 'That is plenty of decoration.'; const e = canPlace(S, t, x, y); if (e) return e; if (!canPay(S, logs, c)) return 'Not enough Coin yet.'; pay(S, c); S.deco.push({ i: S.next++, t, x, y }); return ''; }
 function removeDeco(S, i) { const d = S.deco.find(q => q.i === i); if (!d) return; S.deco = S.deco.filter(q => q.i !== i); S.bonus.coin += Math.round(DECO[d.t].cost / 2); }
 function settle(S, logs, now) { tick(S, now); roll(S, now); if (S.pop >= popCap(S)) return 'No spare beds. Raise or improve a home first.'; const c = cost.folk(S.pop + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.pop++; S.today.settled++; return ''; }
@@ -361,9 +411,9 @@ function feast(S, logs, now) { tick(S, now); roll(S, now); if (S.today.feast) re
 /* ---------- Defence and the witch's raids ----------
    One raid a day at most, never on a logged rest day, never while the Hearth is out, and missed days do not pile up.
    Raids steal goods and damage buildings (repairable). They never touch deed currencies, levels, settlers or research. */
-const barracksRoom = S => S.b.filter(b => b.t === 'barracks' && b.l && !b.hurt).reduce((s, b) => s + 2 + b.l, 0), armySize = S => Object.values(S.army).reduce((a, b) => a + b, 0), wallMax = a => a < 2 ? 0 : (a - 1) * 2;
+const barracksRoom = S => S.b.filter(b => b.t === 'barracks' && b.l && !idle(S, b)).reduce((s, b) => s + 2 + b.l, 0), armySize = S => Object.values(S.army).reduce((a, b) => a + b, 0), wallMax = a => a < 2 ? 0 : (a - 1) * 2;
 const wallPow = l => Math.round(12 * l * (1 + .16 * l));
-function defence(S) { const tw = S.b.filter(b => b.t === 'tower' && b.l && !b.hurt).reduce((s, b) => s + B.tower.def * lvMul(b.l) * (1 + .1 * (b.l > 5 ? b.l - 5 : 0)), 0), wall = wallPow(S.wall), army = Object.entries(S.army).reduce((s, [k, n]) => s + UNITS[k].pow * n, 0), yard = S.b.find(b => b.t === 'yard' && b.l), mul = 1 + mods(S).def + (yard ? yard.l * .01 : 0); return { tower: Math.round(tw * mul), wall: Math.round(wall * mul), army: Math.round(army * mul), all: Math.round((tw + wall + army) * mul) }; }
+function defence(S) { const tw = S.b.filter(b => b.t === 'tower' && b.l && !idle(S, b)).reduce((s, b) => s + B.tower.def * lvMul(b.l) * (1 + .1 * (b.l > 5 ? b.l - 5 : 0)), 0), wall = wallPow(S.wall), army = Object.entries(S.army).reduce((s, [k, n]) => s + UNITS[k].pow * n, 0), yard = S.b.find(b => b.t === 'yard' && b.l && joined(S, b)), mul = 1 + mods(S).def + (yard ? yard.l * .01 : 0); return { tower: Math.round(tw * mul), wall: Math.round(wall * mul), army: Math.round(army * mul), all: Math.round((tw + wall + army) * mul) }; }
 const DEFREF = [0, 0]; for (let a = 2; a <= 7; a++) { let v = B.tower.n[a - 1] * B.tower.def * lvMul(Math.max(1, Math.round(cap('tower', a) * .6))) + wallPow(Math.round(wallMax(a) * .75)); for (const k in UNITS) if (UNITS[k].age <= a) v += UNITS[k].pow * UNITS[k].n * (UNITS[k].age === a ? .4 : .75); DEFREF.push(v * (1 + .07 * (a - 1))); }
 const isBoss = S => (S.raid.n + 1) % 7 === 0;
 const raidPower = S => { const f = Math.max(.12, .42 + .055 * S.raid.tier); return Math.max(6, Math.round(DEFREF[S.age] * f * (isBoss(S) ? 1.25 : 1))); };
@@ -385,16 +435,16 @@ function buildWall(S, logs, now) { tick(S, now); roll(S, now); if (S.wall >= wal
 
 /* ---------- Voyages ----------
    From the Iron Age, with a port and some fighters, one ship a day can sail to another village and try to raid it. The other village loses nothing. */
-const portOf = S => S.b.find(b => b.t === 'port' && b.l && !b.hurt), RIVALS = ['Saltmarsh', 'Thistleby', 'Kettleness', 'Low Brindle', 'Otterwick', 'Mossgate', 'Harrowmere', 'Pebblecombe', 'Fennick', 'Dunnock Bay', 'Cold Ladle', 'Wickenshaw', 'Gullhaven', 'Tarn End', 'Nettlecliff', 'Oxbow', 'Rookhythe', 'Smoke Hollow'];
+const portOf = S => S.b.find(b => b.t === 'port' && b.l && !idle(S, b)), RIVALS = ['Saltmarsh', 'Thistleby', 'Kettleness', 'Low Brindle', 'Otterwick', 'Mossgate', 'Harrowmere', 'Pebblecombe', 'Fennick', 'Dunnock Bay', 'Cold Ladle', 'Wickenshaw', 'Gullhaven', 'Tarn End', 'Nettlecliff', 'Oxbow', 'Rookhythe', 'Smoke Hollow'];
 const fleet = S => { const p = portOf(S), a = Object.entries(S.army).reduce((s, [k, n]) => s + UNITS[k].pow * n, 0); return Math.round((a * 2 + wallPow(1)) * (1 + mods(S).def + (p ? p.l * .05 : 0))); };
 const sailTime = S => { const p = portOf(S); return Math.round((110 - (p ? p.l : 1) * 6) * MIN); }, sailCost = S => ({ food: nice(REF[S.age].food * 5) });
 /* three made-up villages a day, one easier, one even, one harder */
 function rivals(S, day) { const f = Math.max(12, fleet(S)), r = rng('sea' + day + S.born), names = RIVALS.slice().sort(() => r() - .5); return [[.72, .7, 'Should be easy'], [.98, 1, 'An even match'], [1.12, 1.6, 'They are stronger']].map(([q, loot, say], i) => ({ id: 'n' + day + i, n: names[i], age: Math.max(2, Math.min(7, S.age + (i === 0 ? -1 : i === 2 ? 1 : 0))), def: Math.round(f * (q + r() * .06)), loot, say, seed: Math.floor(r() * 1e6) })); }
-function rivalState(o) { const R = rng('v' + o.seed), Q = fresh(1); Q.born = o.seed; Q.age = o.age; Q.land = Math.min(4, o.age - 1); Q.b[0].l = o.age; Q.pop = 6 + o.age * 4; Q.wall = Math.max(1, o.age); const l = ['home', 'home', 'home', 'tower', 'barracks', 'farm', 'school', 'mill', 'home', 'market', 'tower', 'smith', 'home', 'store', 'woodlot', 'circle', 'home', 'tower', 'light'].filter(t => B[t] && B[t].age <= o.age).sort(() => R() - .5).slice(0, 7 + o.age * 2); for (const t of l) { const p = spotFor(Q, t); if (p) Q.b.push({ i: Q.next++, t, x: p.x, y: p.y, l: 1 + Math.floor(R() * o.age), r: null }); } Q.army = { militia: 3, ...(o.age > 2 ? { archer: 3 } : {}), ...(o.age > 3 ? { shield: 2 } : {}) }; return Q; }
+function rivalState(o) { const R = rng('v' + o.seed), Q = fresh(1); Q.road = null; Q.born = o.seed; Q.age = o.age; Q.land = Math.min(4, o.age - 1); Q.b[0].l = o.age; Q.pop = 6 + o.age * 4; Q.wall = Math.max(1, o.age); const l = ['home', 'home', 'home', 'tower', 'barracks', 'farm', 'school', 'mill', 'home', 'market', 'tower', 'smith', 'home', 'store', 'woodlot', 'circle', 'home', 'tower', 'light'].filter(t => B[t] && B[t].age <= o.age).sort(() => R() - .5).slice(0, 7 + o.age * 2); for (const t of l) { const p = spotFor(Q, t); if (p) Q.b.push({ i: Q.next++, t, x: p.x, y: p.y, l: 1 + Math.floor(R() * o.age), r: null }); } Q.army = { militia: 3, ...(o.age > 2 ? { archer: 3 } : {}), ...(o.age > 3 ? { shield: 2 } : {}) }; return Q; }
 function setSail(S, to, now) { tick(S, now); if (!portOf(S)) return 'The port is not ready.'; if (S.voy.at) return 'The ship is already out.'; if (S.voy.day >= dayKey(now)) return 'The crew have sailed once today. Tomorrow, then.'; if (!armySize(S)) return 'Hire some fighters first. Look under Defence.'; const c = sailCost(S); if (S.goods.food < c.food) return `The crew need ${c.food} food for the trip.`; S.goods.food -= c.food; S.voy.day = dayKey(now); S.voy.at = { to, t0: now, t1: now + sailTime(S) }; return ''; }
 function landing(S, now, cheer, rand) { rand = rand || rng('sail' + S.voy.at.t0 + '|' + S.born); const v = S.voy, to = v.at.to, f = fleet(S), force = f * (.93 + rand() * .14) * (1 + .25 * (cheer || 0)), k = force / to.def, o = { to, fleet: f, def: to.def, win: k >= 1, near: k < 1 && k >= .85, got: {}, chest: 0 }; tick(S, now); v.at = null; v.n++; if (o.win) { v.wins++; if (!v.flags.includes(to.n)) v.flags.push(to.n); for (const g of GOOD) if (GOODS[g].age <= S.age) { const q = nice(REF[S.age][g] * 5 * to.loot * (1 + .05 * portOf(S).l)); S.goods[g] += q; o.got[g] = q; } if (v.wins % 3 === 0) { S.chests++; o.chest = 1; } } v.met = [to.id, ...v.met].slice(0, 30); return o; }
 
-const barterRate = S => { const b = S.b.find(q => q.t === 'market' && q.l); return b ? 3.05 - .05 * b.l : 0; };
+const barterRate = S => { const b = S.b.find(q => q.t === 'market' && q.l && joined(S, q)); return b ? 3.05 - .05 * b.l : 0; };
 function barter(S, logs, from, to, amt) { const r = barterRate(S); if (!r) return 'Raise a market first.'; if (from === to || amt <= 0) return 'Pick two different currencies.'; if (balance(S, logs)[from] < amt) return 'Not enough to swap.'; S.spent[from] += amt; S.bonus[to] += Math.floor(amt / r); return ''; }
 function openChest(S, now, rand) {
   rand = rand || Math.random; if (S.chests < 1) return null; S.chests--; S.chestN++; S.pity++;
@@ -419,5 +469,5 @@ function remaining(S) {
 const TOTAL = (() => { const r = remaining(fresh(0)); return CURS.reduce((s, k) => s + r[k], 0); })();
 const progress = S => { const r = remaining(S); return 1 - CURS.reduce((s, k) => s + r[k], 0) / TOTAL; };
 
-root.G = { heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
+root.G = { NO_ROAD, ROAD_COST, inSquare, roadOn, withRoad, roadList, goodRoad, roadPrice, canRoad, joins, joined, idle, cutOff, layRoad, liftRoad, wayTo, autoRoads, mendRoads, steps, heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
 })(typeof window !== 'undefined' ? window : globalThis);

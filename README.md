@@ -42,6 +42,11 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **Lanterns.** Every day with a session lights one, and lanterns in a row are your streak. A rest day never breaks it, and a jar of lamp oil, earned every seven days, saves a day you missed.
 - **Raids.** From the second age the witch's Brambles row over once a day. They jump off the boats and swarm the beach, and your fighters meet them with spears, arrows, cannonballs and lightning. Build walls and watchtowers, hire fighters, tap raiders to throw sparks, and spend energy on three powers: a barrage, a rally and a blinding flash. They can take goods and damage buildings, never your currencies, levels or settlers.
 - **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
+- **You lay the roads.** They cost a little of what the village makes, never what you earned, and a building only works when a road joins it to the Hearth.
+- **Cats, kittens and rabbits** live in the village. Each has its own corner and its own character. They wash, stretch, chase butterflies, sit on roofs, run for shelter when it rains, pounce into snow and leave paw prints in it, and purr when you tap them.
+
+![Cats, kittens and rabbits](docs/pets.svg)
+
 - **The island keeps your time.** Sunrise, sunset and seasons follow your device.
 - **Music** changes with the age, the kind of session, and whoever is talking. You can make your own lists for the village and for the clock, including rain, brown noise and binaural focus tones. The tunes are all played by code.
 - **The village has a sound.** From high up it is a soft murmur. Zoom in and you hear what is there: the fire, waves on the shore, hammers landing on a building site, birds, animals, people talking. Settings has a slider for it, and it stops while your clock runs.
@@ -81,6 +86,10 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
 | `js/rooms.js` | The 18 session rooms, and how one is chosen from the words you use |
 | `js/battle.js` | The raids: who fights whom, what flies, the health bars and your powers |
+| `js/roads.js` | How roads are drawn, and how the player lays them |
+| `js/lawn.js` | The grass: carpets of blades that follow the camera, flowers, fallen leaves, and the fine detail of the ground |
+| `js/pets.js`, `js/bones.js` | What the cats and rabbits do all day; the skeletons, fur and soft skin they do it with |
+| `js/marks.js` | Paw prints in snow, puddles and splashes |
 | `js/scenes.js` | The camera and people in a session, the falling star |
 | `js/cast.js` | The big talking characters and their poses |
 | `js/music.js` | The tunes and the instruments that play them |
@@ -93,6 +102,7 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
 | `js/store.js`, `js/cloud.js` | Saving on the device and the copy in the account; server-timed sessions, rankings, friends |
+| `js/dev.js` | Dev Mode: tools for testers, opened in Settings with a code. Only fetched while it is on |
 | `js/pals.js` | The friends page, messages, blocking and reporting |
 | `server/firestore.rules` | What each player may read and write |
 | `tools/rules/` | A small engine that runs the rules file in Node, and its tests |
