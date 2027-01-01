@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const V = window.THREE, M = window.Marks = { puddles: [], wet: 0 }; const no = () => { }; if (!V) { M.print = M.splash = M.step = no; M.puddle = () => null; return; }
-const TILE = 2, N = G.N, wx = t => (t - 7.5) * TILE, tt = v => Math.round(v / TILE + 7.5), o3 = new V.Object3D(), col = new V.Color();
+const TILE = 2, wx = t => (t - 7.5) * TILE, tt = v => Math.round(v / TILE + 7.5), o3 = new V.Object3D(), col = new V.Color();
 let scene = null;
 
 /* ---------- Prints in the snow ---------- */
@@ -34,7 +34,7 @@ void main(){
 }
 /* where the water gathers: the same hollows all day, and only on open ground */
 function hollows() {
-  const S = World._.S, k = [S.born, S.land, S.b.length, S.b.reduce((a, b) => a * 31 + b.x * 16 + b.y | 0, 7), G.dayKey(World.now())].join(); if (k === spotKey) return; spotKey = k; const r = G.rng('rain' + k.split(',')[0] + G.dayKey(World.now())), occ = G.occupancy(S), l = []; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (G.tile(x, y) === 'land' && !occ[x + ',' + y] && G.ringOf(x, y) <= S.land && !G.near(x, y, 'sea') && !G.near(x, y, 'stream')) l.push([x, y]);
+  const S = World._.S, k = [S.born, S.land, S.b.length, S.b.reduce((a, b) => a * 31 + b.x * 16 + b.y | 0, 7), G.dayKey(World.now())].join(); if (k === spotKey) return; spotKey = k; const r = G.rng('rain' + k.split(',')[0] + G.dayKey(World.now())), occ = G.occupancy(S), l = []; for (let y = G.LO; y < G.HI; y++) for (let x = G.LO; x < G.HI; x++) if (G.tile(x, y) === 'land' && !occ[x + ',' + y] && G.ringOf(x, y) <= S.land && !G.near(x, y, 'sea') && !G.near(x, y, 'stream')) l.push([x, y]);
   M.puddles.length = 0; const a = pool.geometry.attributes.seed; for (let i = 0; i < Math.min(10, Math.ceil(l.length / 5)) && l.length; i++) { const [x, y] = l.splice(Math.floor(r() * l.length), 1)[0], X = wx(x) + (r() - .5) * .9, Z = wx(y) + (r() - .5) * .9, s = .5 + r() * .55; if (Math.hypot(X, Z) < 2.5) continue; a.setXY(M.puddles.length, r() * 9, r() * 9); M.puddles.push({ x: X, z: Z, r: s }); } a.needsUpdate = true;
   pool.count = M.puddles.length; M.puddles.forEach((p, i) => { o3.position.set(p.x, .044, p.z); o3.rotation.set(0, i * 1.7, 0); o3.scale.set(p.r * 2.3, 1, p.r * 1.8); o3.updateMatrix(); pool.setMatrixAt(i, o3.matrix); }); pool.instanceMatrix.needsUpdate = true;
 }

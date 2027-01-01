@@ -1,7 +1,7 @@
 /* node tools/rules/test.js : what each player may and may not do, checked against server/firestore.rules */
 'use strict';
 const fs = require('fs'), path = require('path'), { make, Ts, Bytes } = require('./engine.js'), src = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../server/firestore.rules'), 'utf8'), OFF = 'function typing() { return false; }';
-global.window = global; for (const f of ['content', 'extra', 'data', 'rules']) require(path.join(__dirname, '../../js', f + '.js')); const nameKey = global.G.nameKey;
+global.window = global; for (const f of ['content', 'data', 'rules']) require(path.join(__dirname, '../../js', f + '.js')); const nameKey = global.G.nameKey;
 /* the file as it is published has typing switched off. Most checks run with it on, because those are the harder ones; the last ones run as published */
 const on = make(src.replace(OFF, OFF.replace('false', 'true'))), off = make(src); let run = on; if (!src.includes(OFF)) { console.log('WRONG  typed messages are switched on in the rules'); process.exitCode = 1; }
 const T0 = Date.UTC(2027, 0, 5, 12), DAY = 864e5, day = Math.floor(T0 / DAY), week = Math.floor((day + 3) / 7); let db = {}, now = T0, bad = 0, n = 0;

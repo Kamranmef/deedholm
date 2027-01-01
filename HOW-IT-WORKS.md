@@ -32,6 +32,8 @@ Up to version 3.9 this was weaker. Looking and writing were two steps, the villa
 - `tools/check/saves.json` holds villages saved by older versions. `tools/check/saves.js` opens them and fails if a building, a session or a number is different afterwards. It also damages 5,000 villages at random and checks that each of them still opens.
 - The server's rules are tested twice: by our own small engine, which runs anywhere, and by Google's own emulator, which runs on GitHub ([.github/workflows/check.yml](.github/workflows/check.yml)).
 - The server's rules are published before the game that needs them.
+- Every village carries the number of its format. An old copy of the game that is still open somewhere cannot save over a village that a newer one has changed: it asks to be loaded again.
+- The island became bigger in version 3.10. Every old building, road and square kept its place, because the new land was added around the old. Only harbours and mills that lost their water were moved to the new shore.
 
 ## How somebody might cheat or cause trouble
 
@@ -64,7 +66,7 @@ Closing the last five properly needs a server that plays the game itself, which 
 
 ## Slow phones
 
-The game watches its own speed. When pictures come too slowly it mows the lawn thinner, refreshes some things less often and halves the frame rate, and later tries again. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
+The game watches its own speed. When pictures come too slowly it mows the lawn thinner, refreshes some things less often and halves the frame rate, and later tries again. The characters who talk do the same: fewer hairs first, then a smaller picture, then fewer pictures a second. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
 
 ## How many players it can take
 
@@ -72,7 +74,6 @@ The ranking is one shared list, read once and kept for a few minutes. It has roo
 
 ## Not done yet
 
-- A finished village only just fits. There is a street plan for all 74 buildings (`node tools/simulate.js fit` draws on it), but only three squares are left over, so the last ages ask for some moving about.
 - Tests on real cheap phones and on iPhones. So far: a laptop, and phones imitated on a computer.
 - The word filter has not been checked by native speakers of every language in it.
 - Much of the code is written in very long lines. Tools check it, but it is harder to read than it should be.

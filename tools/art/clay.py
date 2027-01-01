@@ -186,3 +186,22 @@ def pack(meshes, path, name, limit=44000):
     flush(); tot = 0
     open(path + '.js', 'w').write('/* Deedholm models, sculpted with tools/art. Made by a script: edit the sculptures, not this file. */\n' + ''.join(parts)); tot = sum(map(len, parts))
     print(f'{name}: {len(meshes)} meshes, {tv} points, {tf} triangles, {tot // 1024} KB'); print('  ' + ', '.join(f'{k} {v}' for k, v in size.items())); return len(parts)
+
+# ---------- skeleton and skin ----------
+def seg_dist(V, a, b): a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((V - a) @ d) / max(d @ d, 1e-12), 0, 1); return np.linalg.norm(V - (a + t[:, None] * d), axis=1)
+def skin(m, bones, soft=5):
+    """bones: name, parent, start, end, radius, side (-1, 0, 1). Every point follows the bones whose flesh it lies in; neighbours are blended so that joints bend softly"""
+    V = m.V; W = np.zeros((len(V), len(bones)))
+    for i, (n, p, a, b, r, side) in enumerate(bones):
+        if r <= 0: continue
+        d = np.maximum(seg_dist(V, a, b) - r, 0) + .0022; w = 1 / d ** 3
+        if side: w = w * ss(-.006, .006, V[:, 0] * side)
+        W[:, i] = w
+    W /= W.sum(1, keepdims=True); E = np.unique(np.sort(np.concatenate([m.F[:, [0, 1]], m.F[:, [1, 2]], m.F[:, [2, 0]]]), axis=1), axis=0); deg = np.bincount(E.ravel(), minlength=len(V))[:, None]
+    for _ in range(soft): S = np.zeros_like(W); np.add.at(S, E[:, 0], W[E[:, 1]]); np.add.at(S, E[:, 1], W[E[:, 0]]); W = .5 * W + .5 * S / np.maximum(deg, 1)
+    idx = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, idx, 1); return idx, w / w.sum(1, keepdims=True)
+def pack_rigged(k, m, rig):
+    """like clay.pack, with the bones each point follows, how much, and how long the fur is there"""
+    idx, w = m.skin; tag = np.arange(len(m.V)); q = Mesh(m.V, m.F); q.C = np.column_stack([tag / len(m.V), tag * 0, tag * 0]); q.T = m.T; q.crease = 180; P, N, C, T, F = split(q); src = np.round(C[:, 0] * len(m.V)).astype(int); lo = P.min(0); sc = (P.max(0) - lo).max(); col = np.clip(np.round(m.C[src] * 255), 0, 255).astype(np.uint8); t = np.clip(np.round(m.T[src] * 255), 0, 255).astype(np.uint8); W = np.round(w[src] * 255).astype(int); W[:, 0] += 255 - W.sum(1)
+    d = b''.join([np.round((P - lo) / sc * 65535).astype('<u2').tobytes(), octa(N).tobytes(), np.column_stack([col, t]).tobytes(), idx[src].astype(np.uint8).tobytes(), W.astype(np.uint8).tobytes(), np.column_stack([np.round(m.fur[src] * 255), np.round(getattr(m, 'zone', m.fur * 0)[src]), src * 0, src * 0]).astype(np.uint8).tobytes(), F.astype('<u2').tobytes()])
+    print(k, len(P), 'points', len(F), 'triangles', len(rig), 'bones', len(d) // 1024, 'KB'); return f"(window.MESHES = window.MESHES || []).push([{json.dumps({k: [len(P), len(F), *[round(float(x), 6) for x in lo], round(float(sc), 6), 1]}, separators=(',', ':'))}, '{base64.b64encode(d).decode()}']);\n"

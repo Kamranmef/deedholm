@@ -3,7 +3,7 @@
    a soft edge, and earth, cobbles, setts or slabs, depending on the age. So there are no gaps and no seams, however the tiles lie. */
 (function () {
 'use strict';
-const V = window.THREE, R = window.Roads = {}, TILE = 2, N = G.N, WAY = [[0, 1], [1, 0], [0, -1], [-1, 0]], wx = t => (t - 7.5) * TILE, key = (x, y) => x + ',' + y;
+const V = window.THREE, R = window.Roads = {}, TILE = 2, { LO, HI } = G, WAY = [[0, 1], [1, 0], [0, -1], [-1, 0]], wx = t => (t - 7.5) * TILE, key = (x, y) => x + ',' + y;
 const HALF = .5, LANE = .29, SQUARE = 1.72, CELL = .25;
 
 /* ---------- The surface ---------- */
@@ -38,8 +38,8 @@ const soft = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; retu
 /* how far a spot is from the edge of the road: below nought on it, above nought beside it */
 function shape(Q, fronts) {
   const on = (x, y) => G.roadOn(Q, x, y), H = {}, Z = {}, boxes = new Set(), put = (o, k, s) => (o[k] = o[k] || []).push(s), tiles = G.roadList(Q);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (on(x, y) && !(on(x - 1, y) && G.steps(x - 1, y, x, y))) { let e = x; while (on(e + 1, y) && G.steps(e, y, e + 1, y)) e++; for (let i = x; i <= e; i++) put(H, key(i, y), [wx(x), wx(e), wx(y)]); }
-  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (on(x, y) && !(on(x, y - 1) && G.steps(x, y - 1, x, y))) { let e = y; while (on(x, e + 1) && G.steps(x, e, x, e + 1)) e++; for (let i = y; i <= e; i++) put(Z, key(x, i), [wx(y), wx(e), wx(x)]); }
+  for (let y = LO; y < HI; y++) for (let x = LO; x < HI; x++) if (on(x, y) && !(on(x - 1, y) && G.steps(x - 1, y, x, y))) { let e = x; while (on(e + 1, y) && G.steps(e, y, e + 1, y)) e++; for (let i = x; i <= e; i++) put(H, key(i, y), [wx(x), wx(e), wx(y)]); }
+  for (let x = LO; x < HI; x++) for (let y = LO; y < HI; y++) if (on(x, y) && !(on(x, y - 1) && G.steps(x, y - 1, x, y))) { let e = y; while (on(x, e + 1) && G.steps(x, e, x, e + 1)) e++; for (let i = y; i <= e; i++) put(Z, key(x, i), [wx(y), wx(e), wx(x)]); }
   for (const [x, y] of tiles) if (on(x + 1, y) && on(x, y + 1) && on(x + 1, y + 1) && [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].every(([a, b]) => G.tile(a, b) !== 'stream')) boxes.add(key(x, y));
   const lanes = {}; for (const f of fronts) put(lanes, key(f.x, f.y), [wx(f.x), wx(f.y), wx(f.x) - WAY[f.i][0] * 1.32, wx(f.y) - WAY[f.i][1] * 1.32, LANE]);
   for (const [x, y] of tiles) for (const [a, b] of WAY) if (x + a > 6 && x + a < 9 && y + b > 6 && y + b < 9) put(lanes, key(x, y), [wx(x), wx(y), wx(x) + a * 1.9, wx(y) + b * 1.9, HALF]);

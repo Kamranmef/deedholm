@@ -132,7 +132,7 @@ const T = {
   d5: { a: 5, l: 2, c: 1, n: 'Ballistics', fx: { def: .12 }, w: 1.1, r: ['c4'], d: 'The whole defence is 12% stronger.' },
   c10: { a: 5, l: 0, c: 1, n: 'Pony traps', fx: { animal: 'pony' }, w: 1, r: ['c5'], d: 'You can buy ponies.' },
   c3: { a: 5, l: 3, c: 1, n: 'Railways', fx: { un: 'station' }, w: 1.1, r: ['c7', 'c2'], d: 'Unlocks the Railway station.' },
-  c8: { a: 5, l: 0, c: 2, n: 'Last clearing', fx: { ring: 1 }, w: 1.2, r: ['c10'], d: 'You can clear the whole island.' },
+  c8: { a: 5, l: 0, c: 2, n: 'Fifth clearing', fx: { ring: 1 }, w: 1.2, r: ['c10'], d: 'You can clear a wider ring of land. The last two rings come with the ages after this one.' },
   c6: { a: 5, l: 1, c: 2, n: 'Rolling mills', fx: { good: 'iron', p: .3 }, w: 1.1, r: ['c2'], d: 'Iron comes in 30% faster.' },
   c9: { a: 5, l: 2, c: 2, n: 'Newspapers', fx: { variety: .02 }, w: 1.3, r: ['c4'], d: 'Mixed days pay an extra 2% for each kind of deed.' },
   c11: { a: 5, l: 3, c: 2, n: 'Sports clubs', fx: { cur: 'brawn', p: .04 }, w: 1.3, r: ['c3'], d: 'Workouts earn 4% more.' },

@@ -8,19 +8,6 @@ spread = lambda r, n: list(np.interp(np.linspace(0, len(r) - 1, n), range(len(r)
 PINK, DARK, LINE, BLUSH = '#f2a59c', '#1d171b', '#5d423e', '#f7b4a6'
 def ball(c, r, col, rot=(0, 0, 0), seg=16): return Clay().ell(c, r, rot, seg=seg).raw(col).hold()
 def near(V, c, r0, r1): return ss(r1, r0, np.linalg.norm(V - np.array(c), axis=1))
-# ---------- skeleton and skin ----------
-def seg_dist(V, a, b): a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((V - a) @ d) / max(d @ d, 1e-12), 0, 1); return np.linalg.norm(V - (a + t[:, None] * d), axis=1)
-def skin(m, bones, soft=5):
-    """bones: name, parent, start, end, radius, side (-1, 0, 1). Every point follows the bones whose flesh it lies in; neighbours are blended so that joints bend softly"""
-    V = m.V; W = np.zeros((len(V), len(bones)))
-    for i, (n, p, a, b, r, side) in enumerate(bones):
-        if r <= 0: continue
-        d = np.maximum(seg_dist(V, a, b) - r, 0) + .0022; w = 1 / d ** 3
-        if side: w = w * ss(-.006, .006, V[:, 0] * side)
-        W[:, i] = w
-    W /= W.sum(1, keepdims=True); E = np.unique(np.sort(np.concatenate([m.F[:, [0, 1]], m.F[:, [1, 2]], m.F[:, [2, 0]]]), axis=1), axis=0); deg = np.bincount(E.ravel(), minlength=len(V))[:, None]
-    for _ in range(soft): S = np.zeros_like(W); np.add.at(S, E[:, 0], W[E[:, 1]]); np.add.at(S, E[:, 1], W[E[:, 0]]); W = .5 * W + .5 * S / np.maximum(deg, 1)
-    idx = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, idx, 1); return idx, w / w.sum(1, keepdims=True)
 # ---------- cat ----------
 Hx = np.array((0, .134, .058))                     # where the head sits on the neck
 c = Clay(); B0 = (0, .092, -.052)
@@ -88,11 +75,5 @@ O['catMouth'] = join([ball((0, 0, 0), (.0105, .0100, .0060), '#7a2f38', seg=14),
 m = Clay().tube([(.047 * math.sin(a), .0035 * math.cos(a), .040 * math.cos(a)) for a in [i / 24 * 2 * math.pi for i in range(25)]], .0058, 7, 30, caps=False).raw('#ffffff', 1.); O['collar'] = join([m, ball((0, -.0105, .0455), (.0092, .0092, .0092), '#f0c040', seg=14), ball((0, -.0155, .0490), (.0024, .0034, .0022), '#6b4a1f', seg=8)])
 O['bunNose'] = join([Clay().ell((0, .0, .0), (.0074, .0054, .0044), f=lambda v: Vector((v.x * (1 + .4 * v.y), v.y, v.z)), seg=12).raw(PINK).hold(), Clay().tube([(-.0095, -.0125, -.0035), (-.0045, -.0160, -.0005), (0, -.0108, .0008), (.0045, -.0160, -.0005), (.0095, -.0125, -.0035)], .0013, 6, 16).raw(LINE).hold(), Clay().tube([(0, -.004, .0022), (0, -.0108, .0010)], .0012, 5, 4).raw(LINE).hold()] + [Clay().tube([(.014 * s, -.007 - k * .004, -.004), (.040 * s, -.005 - k * .007, -.006), (.062 * s, -.004 - k * .011, -.016)], spread([.0009, .0007, .0003], 3), 4, 8).raw('#ffffff').hold() for s in (-1, 1) for k in (0, 1)])
 O['bunEyes'] = eyes(.0450, .80, .90); O['bunHappy'] = happy(.0450, .80, .88)
-# ---------- packing ----------
-def pack_rigged(k):
-    """like clay.pack, with the bones each point follows, how much, and how long the fur is there"""
-    m = O.pop(k); idx, w = m.skin; tag = np.arange(len(m.V)); q = Mesh(m.V, m.F); q.C = np.column_stack([tag / len(m.V), tag * 0, tag * 0]); q.T = m.T; q.crease = 180; P, N, C, T, F = split(q); src = np.round(C[:, 0] * len(m.V)).astype(int); lo = P.min(0); sc = (P.max(0) - lo).max(); col = np.clip(np.round(m.C[src] * 255), 0, 255).astype(np.uint8); t = np.clip(np.round(m.T[src] * 255), 0, 255).astype(np.uint8); W = np.round(w[src] * 255).astype(int); W[:, 0] += 255 - W.sum(1)
-    d = b''.join([np.round((P - lo) / sc * 65535).astype('<u2').tobytes(), octa(N).tobytes(), np.column_stack([col, t]).tobytes(), idx[src].astype(np.uint8).tobytes(), W.astype(np.uint8).tobytes(), np.column_stack([np.round(m.fur[src] * 255), src * 0, src * 0, src * 0]).astype(np.uint8).tobytes(), F.astype('<u2').tobytes()])
-    print(k, len(P), 'points', len(F), 'triangles', len(RIG[k]), 'bones', len(d) // 1024, 'KB'); return f"(window.MESHES = window.MESHES || []).push([{json.dumps({k: [len(P), len(F), *[round(float(x), 6) for x in lo], round(float(sc), 6), 1]}, separators=(',', ':'))}, '{base64.b64encode(d).decode()}']);\n"
 if __name__ == '__main__':
-    R = [pack_rigged('cat'), pack_rigged('bun')]; pack(O, '../../models/pets', 'pets'); t = open('../../models/pets.js').read(); open('../../models/pets.js', 'w').write(t + ''.join(R) + 'window.RIGS = ' + json.dumps(RIG, separators=(',', ':')) + ';\n')
+    R = [pack_rigged(k, O.pop(k), RIG[k]) for k in ('cat', 'bun')]; pack(O, '../../models/pets', 'pets'); t = open('../../models/pets.js').read(); open('../../models/pets.js', 'w').write(t + ''.join(R) + 'Object.assign(window.RIGS = window.RIGS || {}, ' + json.dumps(RIG, separators=(',', ':')) + ');\n')

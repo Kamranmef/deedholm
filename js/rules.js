@@ -8,18 +8,37 @@ if (!root.DATA && typeof require === 'function') require('./data.js');
 const { KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, UNITS, DECO, T, TT } = root.DATA;
 
 /* ---------- The island grid ---------- */
-const N = 16, HX = 7, HY = 7;
-const STREAM = [12, 12, 11, 11, 11, 11, 12, 12, 12, 12, 12, 11, 11, 12, 12, 13];
-const inGrid = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
-function tile(x, y) { // 'land' | 'stream' | 'sea'
-  if (!inGrid(x, y)) return 'sea';
-  const cx = Math.min(x, N - 1 - x), cy = Math.min(y, N - 1 - y);
-  if (cx + cy < 3) return 'sea';
-  if (y >= 11 && Math.abs(x - 6.5) <= 1.5 + (y - 11) * .5) return 'sea';
-  if (STREAM[y] === x || (y > 0 && STREAM[y - 1] === x)) return 'stream';
-  return 'land';
-}
-const ringOf = (x, y) => Math.max(0, Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) - 2.5); // 0..5
+/* The island from above: # land, ~ stream, . sea. The first versions of the game had 16 by 16 squares, numbered from 0. When the island grew, the old squares kept their numbers
+   and the new ones were put round them, so the grid runs from LO to HI - 1 and a village built on the small island stands where it always stood. */
+const ISLAND = [
+  '......####..####~#....', // -3
+  '....############~###..',
+  '...############~~####.',
+  '..#############~#####.', // 0
+  '..#############~######',
+  '.#############~~######',
+  '##############~#######',
+  '##############~#######',
+  '##############~######.', // 5
+  '.#############~~#####.',
+  '.##############~#####.',
+  '..#############~######',
+  '..#############~######',
+  '.##############~######', // 10
+  '########....##~~######',
+  '########....##~#######',
+  '.######......#~~#####.',
+  '.######......##~#####.',
+  '.#####........#~~####.', // 15
+  '..####........##~####.',
+  '...###.........#~~##..',
+  '....##..........#~#...'
+], LO = -3, HI = LO + ISLAND.length, MID = 7.5, RINGS = 7, HX = 7, HY = 7;
+const inGrid = (x, y) => x >= LO && y >= LO && x < HI && y < HI;
+const KINDS_OF_LAND = { '#': 'land', '~': 'stream', '.': 'sea' }, GRID = ISLAND.map(r => [...r].map(c => KINDS_OF_LAND[c]));
+const tile = (x, y) => inGrid(x, y) ? GRID[y - LO][x - LO] : 'sea';
+/* how far from the Hearth a square lies: 0 is open from the start, and every clearing opens one ring more, up to RINGS */
+const ringOf = (x, y) => Math.max(0, Math.max(Math.abs(x - MID), Math.abs(y - MID)) - 3.5);
 const near = (x, y, what) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tile(x + a, y + b) === what);
 
 /* ---------- Budgets: one place to tune how long the game lasts ----------
@@ -52,9 +71,9 @@ for (let a = 1; a <= 7; a++) {
   const folk = popMax(a) - (a > 1 ? popMax(a - 1) : 0), herd = Object.values(ANIMALS).filter(x => x.age === a).reduce((s, x) => s + x.n, 0);
   const mil = Object.values(UNITS).filter(x => x.age === a).reduce((s, x) => s + x.n, 0), b = budget(a), noOdd = odd === 0;
   U[a] = {
-    raise: b * (SHARE.brawn.raise + (noOdd ? SHARE.brawn.level : 0) + (a > 5 ? SHARE.brawn.ring : 0)) / raise,
+    raise: b * (SHARE.brawn.raise + (noOdd ? SHARE.brawn.level : 0)) / raise,
     odd: noOdd ? 0 : b * SHARE.brawn.level / odd, even: b * SHARE.craft.level / even, tech: b * SHARE.insight.tech / tech,
-    ring: a <= 5 ? b * SHARE.brawn.ring : 0, folk: b * (SHARE.coin.folk + (herd ? 0 : SHARE.coin.herd)) / folk, herd: herd ? b * SHARE.coin.herd / herd : 0, unitC: mil ? b * SHARE.coin.unit / mil : 0, unitB: mil ? b * SHARE.brawn.unit / mil : 0, wall: a > 1 ? b * SHARE.craft.wall / 2 : 0
+    ring: b * SHARE.brawn.ring, folk: b * (SHARE.coin.folk + (herd ? 0 : SHARE.coin.herd)) / folk, herd: herd ? b * SHARE.coin.herd / herd : 0, unitC: mil ? b * SHARE.coin.unit / mil : 0, unitB: mil ? b * SHARE.brawn.unit / mil : 0, wall: a > 1 ? b * SHARE.craft.wall / 2 : 0
   };
 }
 const lvMul = l => 1 + .35 * (l - 1);
@@ -76,7 +95,7 @@ const cost = {
   raise(t, n) { const a = Math.max(B[t].age, nthAge(t, n)); if (t === 'evertree') return cost.tree(1); const c = { brawn: nice(U[a].raise * (B[t].size === 2 ? 1.6 : 1)) }, g = goodsFor(a, a === 1 ? 3 : 9); if (starter[t] && n === 1) { delete g[starter[t]]; if (!Object.keys(g).length && t !== 'woodlot') g.timber = nice(REF[a].timber * 4); } return { ...c, ...g }; },
   level(t, l) { if (t === 'evertree') return cost.tree(l); const a = levelAge(t, l), w = (1 + .08 * l) * (B[t].size === 2 ? 1.4 : 1); const g = goodsFor(a, a === 1 ? 2.5 : 8); if (starter[t] && a === B[t].age) delete g[starter[t]]; return l % 2 ? { brawn: nice(U[a].odd * w), ...g } : { craft: nice(U[a].even * w), ...g }; },
   tree(l) { const c = {}, w = l / 55; for (const k of CURS) c[k] = nice(budget(7) * SHARE[k].gate * w); return c; },
-  ring(r) { return { brawn: nice(U[Math.min(5, r)].ring), timber: nice(mid(Math.min(5, r), 'timber') * 5) }; },
+  ring(r) { return { brawn: nice(U[Math.min(RINGS, r)].ring), timber: nice(mid(Math.min(RINGS, r), 'timber') * 5) }; },
   folk(n) { const a = popAge(n); return { coin: nice(U[a].folk), food: nice(mid(a, 'food') * (a > 1 ? 4 : 2)) }; },
   herd(k) { const a = ANIMALS[k].age; return { coin: nice(U[a].herd), food: nice(mid(a, 'food') * 6) }; },
   unit(k) { const a = UNITS[k].age; return { coin: nice(U[a].unitC), brawn: nice(U[a].unitB) }; },
@@ -103,13 +122,15 @@ const rng = seed => { let a = typeof seed === 'string' ? hash(seed) : seed; retu
 
 /* ---------- Roads ----------
    Players lay these themselves, one tile at a time, for a little timber. Roads start at the Hearth, and a building works once it touches one that leads there.
-   S.road holds one bit for every tile: 16 rows of 4 hex digits. null is a village without roads of its own (made up, or sent by an older version): there everything counts as joined. */
-const NO_ROAD = '0'.repeat(64), ROAD_COST = { land: 2, stream: 10 }, WAY = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+   S.road holds one bit for every tile: a row of the island is six hex digits. null is a village without roads of its own (made up, or sent by an older version): there everything counts as joined. */
+const WIDE = Math.ceil((HI - LO) / 4), NO_ROAD = '0'.repeat(WIDE * (HI - LO)), ROAD_COST = { land: 2, stream: 10 }, WAY = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const inSquare = (x, y) => x >= HX - 1 && x <= HX + 2 && y >= HY - 1 && y <= HY + 2;
-const roadOn = (S, x, y) => !!S.road && inGrid(x, y) && !!(parseInt(S.road[y * 4 + (x >> 2)], 16) >> (3 - (x & 3)) & 1);
-const withRoad = (road, x, y, on) => { const i = y * 4 + (x >> 2), v = parseInt(road[i], 16), m = 1 << (3 - (x & 3)); return road.slice(0, i) + (on ? v | m : v & ~m).toString(16) + road.slice(i + 1); };
-const roadList = S => { const o = []; if (S.road) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (roadOn(S, x, y)) o.push([x, y]); return o; };
-const goodRoad = r => typeof r === 'string' && /^[0-9a-f]{64}$/.test(r);
+const roadOn = (S, x, y) => !!S.road && inGrid(x, y) && !!(parseInt(S.road[(y - LO) * WIDE + ((x - LO) >> 2)], 16) >> (3 - ((x - LO) & 3)) & 1);
+const withRoad = (road, x, y, on) => { const i = (y - LO) * WIDE + ((x - LO) >> 2), v = parseInt(road[i], 16), m = 1 << (3 - ((x - LO) & 3)); return road.slice(0, i) + (on ? v | m : v & ~m).toString(16) + road.slice(i + 1); };
+const roadList = S => { const o = []; if (S.road) for (let y = LO; y < HI; y++) for (let x = LO; x < HI; x++) if (roadOn(S, x, y)) o.push([x, y]); return o; };
+const goodRoad = r => typeof r === 'string' && r.length === NO_ROAD.length && /^[0-9a-f]+$/.test(r);
+/* roads as this version writes them down. Until 3.9 the island had 16 rows of 16 squares; those roads are carried over square by square. null if it is neither */
+const roadsOf = r => { if (goodRoad(r)) return r; if (typeof r !== 'string' || !/^[0-9a-f]{64}$/.test(r)) return null; let o = NO_ROAD; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (parseInt(r[y * 4 + (x >> 2)], 16) >> (3 - (x & 3)) & 1) o = withRoad(o, x, y, 1); return o; };
 /* a bridge runs from west to east, so a stream is stepped onto from the side */
 const steps = (x, y, X, Y) => x !== X || (tile(x, y) !== 'stream' && tile(X, Y) !== 'stream');
 const roadPrice = (x, y) => ROAD_COST[tile(x, y)] || 0;
@@ -169,6 +190,7 @@ function mods(S) { // every permanent bonus, summed once
     if (f.cap) m.cap += f.cap; if (f.room) m.room += f.room; if (f.ring) m.ring += f.ring; if (f.hearth) m.hearth += f.hearth;
     if (f.variety) m.variety += f.variety; if (f.def) m.def += f.def; if (f.chest) m.chest -= f.chest; if (f.animal) m.animals[f.animal] = 1;
   }
+  if (m.ring >= RINGS - 2) m.ring += Math.max(0, S.age - 5); // the last two clearings need no study, only the Volt and the Aether Age
   for (const b of S.b) {
     const d = B[b.t]; if (!d || !b.l || idle(S, b)) continue;
     for (const c in d.cur || {}) m.cur[c] += d.cur[c] * b.l;
@@ -346,9 +368,11 @@ function sound(S) {
   const A = S.aside && typeof S.aside === 'object' ? S.aside : {}, away = {}; for (const [k, T2] of [['b', B], ['deco', DECO]]) { const l = [...list(S[k], b => typeof b.t === 'string' && b.t.length < 25), ...list(A[k], b => typeof b.t === 'string' && b.t.length < 25)], un = l.filter(b => !has(T2, b.t)).slice(0, 60); if (un.length) away[k] = un; if (A[k]) S[k] = l.filter(b => has(T2, b.t)); }
   for (const [k, T2] of [['tech', T], ['herd', ANIMALS], ['army', UNITS]]) { const all = { ...map(A[k], () => true, 999), ...map(S[k], () => true, 999) }, un = Object.keys(all).filter(q => q.length < 25 && !has(T2, q)).slice(0, 60); if (un.length) away[k] = Object.fromEntries(un.map(q => [q, all[q]])); if (A[k]) S[k] = all; }
   if (Object.keys(away).length) S.aside = away; else delete S.aside;
-  S.age = int(S.age, 1, 7, 1); S.land = int(S.land, 0, 5, 0); S.pop = int(S.pop, 0, 400, 0); S.wall = int(S.wall, 0, 20, 0); S.rev = int(S.rev, 0, 1e9, 0); S.born = num(S.born, 0, 9e15, Date.now()); S.lit = num(S.lit, 0, 9e15, 0); S.goodsAt = num(S.goodsAt, 0, 9e15, Date.now()); S.name = typeof S.name === 'string' ? S.name.slice(0, 40) : '';
-  const ids = new Set(), own = b => { b.i = typeof b.i === 'number' && isFinite(b.i) && !ids.has(b.i) ? b.i : -1; if (b.i > 0) ids.add(b.i); return b; }, at = b => typeof b.x === 'number' && typeof b.y === 'number' && b.x >= 0 && b.y >= 0 && b.x < N && b.y < N; S.b = list(S.b, b => has(B, b.t) && at(b)).map(own); S.deco = list(S.deco, b => has(DECO, b.t) && at(b)).map(own);
+  S.age = int(S.age, 1, 7, 1); S.land = int(S.land, 0, RINGS, 0); S.pop = int(S.pop, 0, 400, 0); S.wall = int(S.wall, 0, 20, 0); S.rev = int(S.rev, 0, 1e9, 0); S.born = num(S.born, 0, 9e15, Date.now()); S.lit = num(S.lit, 0, 9e15, 0); S.goodsAt = num(S.goodsAt, 0, 9e15, Date.now()); S.name = typeof S.name === 'string' ? S.name.slice(0, 40) : '';
+  const ids = new Set(), own = b => { b.i = typeof b.i === 'number' && isFinite(b.i) && !ids.has(b.i) ? b.i : -1; if (b.i > 0) ids.add(b.i); return b; }, at = b => Number.isInteger(b.x) && Number.isInteger(b.y) && inGrid(b.x, b.y); S.b = list(S.b, b => has(B, b.t) && at(b)).map(own); S.deco = list(S.deco, b => has(DECO, b.t) && at(b)).map(own);
   if (!S.b.some(b => b.t === 'hearth')) S.b.unshift({ ...F.b[0], i: -1 }); S.next = Math.max(int(S.next, 1, 1e9, 1), 1 + Math.max(0, ...ids)); for (const b of [...S.b, ...S.deco]) { if (b.i < 0) b.i = S.next++; if (b.l !== undefined) b.l = int(b.l, 0, 10, 1); if (b.r !== null && b.r !== undefined) b.r = int(b.r, 0, 3, 0); if (b.up && !(typeof b.up.t0 === 'number' && typeof b.up.t1 === 'number' && typeof b.up.to === 'number')) { delete b.up; b.l = Math.max(1, b.l || 0); } }
+  /* roads from the small island. Writing them down in another way is not a change to the village, so its signature is taken again */
+  const roads = S.road ? roadsOf(S.road) : null; if (roads && roads !== S.road) { const same = S.sg !== undefined && S.sg === sig(S); S.road = roads; if (same) S.sg = sig(S); }
   for (const k of ['spent', 'bonus', 'gate']) { const o = S[k] && typeof S[k] === 'object' ? S[k] : {}; S[k] = { ...F[k] }; for (const c of CURS) if (c in o) S[k][c] = num(o[c], -1e12, 1e12, 0); } S.goods = { ...F.goods, ...map(S.goods, c => c in F.goods, 1e9) }; S.herd = map(S.herd, k => has(ANIMALS, k), 999); S.army = map(S.army, k => has(UNITS, k), 999); S.tech = map(S.tech, k => has(T, k), 99); S.res = list(S.res, r => has(T, r.id) && typeof r.t0 === 'number' && typeof r.t1 === 'number');
   if (S.subs !== undefined) S.subs = list(S.subs, x => typeof x.n === 'string'); if (S.jobs !== undefined) S.jobs = list(S.jobs, x => typeof x.n === 'string' && (typeof x.i === 'string' || typeof x.i === 'number')); if (S.custom && typeof S.custom === 'object') for (const k of Object.keys(S.custom)) { if (Array.isArray(S.custom[k])) S.custom[k] = S.custom[k].filter(x => typeof x === 'string'); else delete S.custom[k]; }
   /* where a new village has a number there has to be a number, all the way down */
@@ -434,9 +458,9 @@ function claimFestival(S, logs, now) { if (S.week.fest || !KIND.every(k => S.wee
 /* ---------- Village actions: each returns an error string, or '' when it worked ---------- */
 const owned = (S, t) => S.b.filter(b => b.t === t).length;
 const unlocked = (S, t) => S.age >= B[t].age && (!B[t].tech || S.tech[B[t].tech]);
-function canPlace(S, t, x, y, skip) {
-  const size = B[t] ? B[t].size : 1, occ = occupancy(S, skip), ts = []; for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) ts.push([x + i, y + j]);
-  for (const [a, b] of ts) { if (tile(a, b) !== 'land') return 'That is water.'; if (ringOf(a, b) > S.land) return 'That land has not been cleared yet.'; if (occ[a + ',' + b]) return 'Something is already there.'; if (roadOn(S, a, b)) return 'A road runs here. Take it up first, or pick another spot.'; if (inSquare(a, b)) return 'Keep the ring around the Hearth clear.'; }
+function canPlace(S, t, x, y, skip, occ) {
+  const size = B[t] ? B[t].size : 1, ts = []; for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) ts.push([x + i, y + j]);
+  for (const [a, b] of ts) { if (tile(a, b) !== 'land') return 'That is water.'; if (ringOf(a, b) > S.land) return 'That land has not been cleared yet.'; occ = occ || occupancy(S, skip); if (occ[a + ',' + b]) return 'Something is already there.'; if (roadOn(S, a, b)) return 'A road runs here. Take it up first, or pick another spot.'; if (inSquare(a, b)) return 'Keep the ring around the Hearth clear.'; }
   const p = B[t] && B[t].place; if (p === 'shore' && !ts.some(([a, b]) => near(a, b, 'sea'))) return 'This needs a spot by the sea.'; if (p === 'stream' && !ts.some(([a, b]) => near(a, b, 'stream'))) return 'This needs a spot beside the stream.';
   return '';
 }
@@ -444,9 +468,12 @@ function canPlace(S, t, x, y, skip) {
 const openGround = occ => { const seen = new Set(), q = []; for (let y = HY - 1; y <= HY + 2; y++) for (let x = HX - 1; x <= HX + 2; x++) { seen.add(x + ',' + y); q.push([x, y]); } while (q.length) { const [x, y] = q.pop(); for (const [a, b] of WAY) { const X = x + a, Y = y + b, k = X + ',' + Y; if (!seen.has(k) && tile(X, Y) !== 'sea' && !occ[k] && steps(x, y, X, Y)) { seen.add(k); q.push([X, Y]); } } } return seen; };
 function roadside(S, t, x, y, occ, all) { const J = joins(S), own = tilesOf({ t, x, y }), o = { ...occ }; for (const [a, b] of own) o[a + ',' + b] = 1; const open = openGround(o); let v = 0; for (const k of all) if (!open.has(k) && !o[k]) v -= 1.5; if (!own.some(([a, b]) => WAY.some(([c, d]) => open.has((a + c) + ',' + (b + d))))) v -= 20; if (own.some(([a, b]) => WAY.some(([c, d]) => J.on.has((a + c) + ',' + (b + d))))) v += 2.5; return v; }
 function spotFor(S, t) { // best free spot, preferring liked neighbours, then closeness to the Hearth
-  let best = null; const occ = occupancy(S), all = B[t] && S.road ? openGround(occ) : null; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!canPlace(S, t, x, y)) {
-    const d = Math.hypot(x - 7.5, y - 7.5), likes = B[t] ? liked(S, { i: -1, t, x, y }, occ) : 0, crowd = B[t] ? neighbours(S, { i: -1, t, x, y }, occ).length : 0, s = Math.min(2, likes) * 2.2 - d - crowd * 1.15 + (B[t] && S.road ? roadside(S, t, x, y, occ, all) : 0) - (B[t] && !B[t].place && near(x, y, 'stream') ? 2 : 0); if (!best || s > best.s) best = { x, y, s };
-  } return best;
+  const good = [], occ = occupancy(S), all = B[t] && S.road ? openGround(occ) : null; for (let y = LO; y < HI; y++) for (let x = LO; x < HI; x++) if (!canPlace(S, t, x, y, 0, occ)) {
+    const d = Math.hypot(x - 7.5, y - 7.5), likes = B[t] ? liked(S, { i: -1, t, x, y }, occ) : 0, crowd = B[t] ? neighbours(S, { i: -1, t, x, y }, occ).length : 0, s = Math.min(2, likes) * 2.2 - d - crowd * 1.15 + (B[t] && S.road ? roadside(S, t, x, y, occ, all) : 0) - (B[t] && !B[t].place && near(x, y, 'stream') ? 2 : 0); good.push({ x, y, s });
+  }
+  good.sort((a, b) => b.s - a.s); if (!B[t] || !S.road) return good[0] || null;
+  /* the best one that a road can still reach */
+  const reach = p => { const b = { i: -1, t, x: p.x, y: p.y }, Q = { ...S, b: [...S.b, b] }; return joined(Q, b) || !!wayTo(Q, [b]); }; return good.slice(0, 40).find(reach) || good[0] || null;
 }
 const CREW_MSG = S => `All ${crews(S)} building crews are busy. Wait, or hurry one along with Brawn.`;
 function raise(S, logs, t, x, y, now) {
@@ -463,7 +490,9 @@ function buyDeco(S, logs, t, x, y, now) { const c = { coin: DECO[t].cost }; if (
 function removeDeco(S, i) { const d = S.deco.find(q => q.i === i); if (!d) return; S.deco = S.deco.filter(q => q.i !== i); S.bonus.coin += Math.round(DECO[d.t].cost / 2); }
 function settle(S, logs, now) { tick(S, now); roll(S, now); if (S.pop >= popCap(S)) return 'No spare beds. Raise or improve a home first.'; const c = cost.folk(S.pop + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.pop++; S.today.settled++; return ''; }
 function buyAnimal(S, logs, k, now) { tick(S, now); roll(S, now); if (!mods(S).animals[k] || S.age < ANIMALS[k].age) return 'Not unlocked yet.'; if ((S.herd[k] || 0) >= ANIMALS[k].n) return 'The herd is full.'; if (herdSize(S) >= herdCap(S)) return 'No room. Raise or improve a paddock first.'; const c = cost.herd(k); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.herd[k] = (S.herd[k] || 0) + 1; S.today.settled++; return ''; }
-function clearLand(S, logs, now) { tick(S, now); roll(S, now); if (S.land >= 5) return 'The whole island is yours.'; if (S.land >= mods(S).ring) return 'Research the next clearing first.'; const c = cost.ring(S.land + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.land++; S.today.built++; return ''; }
+/* on the larger island the sea is further out: what needs the water and has lost it moves to the nearest free spot on the shore, for nothing. Where there is none it stays, and works as before */
+function toShore(S) { const o = []; for (const b of S.b) { const p = B[b.t] && B[b.t].place; if (!p || tilesOf(b).some(([x, y]) => near(x, y, p === 'shore' ? 'sea' : p))) continue; let best = null; for (let y = LO; y < HI; y++) for (let x = LO; x < HI; x++) { const d = Math.hypot(x - b.x, y - b.y); if ((!best || d < best.d) && !canPlace(S, b.t, x, y, b.i)) best = { d, x, y }; } if (best) { b.x = best.x; b.y = best.y; o.push(b.i); } } return o; }
+function clearLand(S, logs, now) { tick(S, now); roll(S, now); if (S.land >= RINGS) return 'The whole island is yours.'; if (S.land >= mods(S).ring) return S.land >= RINGS - 2 ? `That forest waits for the ${AGES[S.land + 1].name} Age.` : 'Research the next clearing first.'; const c = cost.ring(S.land + 1); if (!canPay(S, logs, c)) return 'Not enough yet.'; pay(S, c); S.land++; S.today.built++; return ''; }
 const techRank = (S, id) => S.tech[id] || 0, techFull = (S, id) => techRank(S, id) >= (T[id].ranks || 1);
 const inRes = (S, id) => S.res.some(r => r.id === id), techOpen = (S, id) => !inRes(S, id) && T[id].a <= S.age && (T[id].r || []).every(q => techRank(S, q) > 0) && !techFull(S, id);
 function startTech(S, logs, id, now) { // a study is paid for in one go; returns {err} or {queued}
@@ -530,7 +559,7 @@ function remaining(S) {
   const o = { brawn: 0, insight: 0, craft: 0, coin: 0 }, add = c => { for (const k of CURS) o[k] += c[k] || 0; };
   for (const t of BT) { if (B[t].fixed) continue; const have = S.b.filter(b => b.t === t), max = B[t].n[6]; for (let n = 1; n <= max; n++) { const b = have[n - 1]; if (!b) add(cost.raise(t, n)); for (let l = (b ? b.l : 1) + 1; l <= 10; l++) add(cost.level(t, l)); } }
   for (const k of TT) for (let r = techRank(S, k) + 1; r <= (T[k].ranks || 1); r++) o.insight += cost.tech(k, r);
-  for (let r = S.land + 1; r <= 5; r++) add(cost.ring(r)); for (let n = S.pop + 1; n <= popMax(7); n++) add(cost.folk(n));
+  for (let r = S.land + 1; r <= RINGS; r++) add(cost.ring(r)); for (let n = S.pop + 1; n <= popMax(7); n++) add(cost.folk(n));
   for (const k in ANIMALS) for (let n = (S.herd[k] || 0) + 1; n <= ANIMALS[k].n; n++) add(cost.herd(k));
   for (const k in UNITS) for (let n = ((S.army || {})[k] || 0) + 1; n <= UNITS[k].n; n++) add(cost.unit(k)); for (let l = (S.wall || 0) + 1; l <= wallMax(7); l++) add(cost.wall(l));
   for (let a = S.age; a < 7; a++) { const c = cost.gate(a); for (const k of CURS) o[k] += c[k]; } return o;
@@ -538,5 +567,5 @@ function remaining(S) {
 const TOTAL = (() => { const r = remaining(fresh(0)); return CURS.reduce((s, k) => s + r[k], 0); })();
 const progress = S => { const r = remaining(S); return 1 - CURS.reduce((s, k) => s + r[k], 0) / TOTAL; };
 
-root.G = { sig, mark, newer, mergeLogs, join, joinClocks, dropClock, nameKey, sound, soundLog, soundLogs, NO_ROAD, ROAD_COST, inSquare, roadOn, withRoad, roadList, goodRoad, roadPrice, canRoad, joins, joined, idle, cutOff, layRoad, liftRoad, wayTo, autoRoads, mendRoads, steps, heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
+root.G = { sig, mark, newer, mergeLogs, join, joinClocks, dropClock, nameKey, sound, soundLog, soundLogs, NO_ROAD, ROAD_COST, inSquare, roadOn, withRoad, roadList, goodRoad, roadPrice, canRoad, joins, joined, idle, cutOff, layRoad, liftRoad, wayTo, autoRoads, mendRoads, steps, heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, LO, HI, RINGS, roadsOf, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, toShore, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,12 +1,12 @@
 /* Plays Deedholm with a sensible bot to check the pacing.
    node tools/simulate.js [share of weekly targets, e.g. 1 = exactly on target] [max weeks]
-   node tools/simulate.js fit : does a finished village fit on the island, with a road to every building? */
+   node tools/simulate.js fit : does a finished village fit on the island, with a road to every building, where the game itself suggests to build? */
 global.window = globalThis;
 const fs = require('fs'), path = require('path');
 if (fs.existsSync(path.join(__dirname, '../js/content.js'))) require('../js/content.js');
 require('../js/rules.js');
 const G = globalThis.G;
-/* A street plan in which everything fits that can be built. + road, H the Hearth, B the first corner of a big building, s needs the shore, w needs the stream, o anything small, . left over */
+/* A street plan for the bot: everything that can be built, on 16 by 16 squares in the middle of the island (the whole island before version 3.10). + road, H the Hearth, B the first corner of a big building, s needs the shore, w needs the stream, o anything small, . left over */
 const PLAN = [
   '   BbBboooBb~   ',
   '  obbbb+++bb~o  ',
@@ -28,7 +28,12 @@ const PLAN = [
 const spot = (S, t) => { const b = G.B[t], l = SPOTS[b.size === 2 ? 'big' : b.place || 'small'].find(([x, y]) => !G.canPlace(S, t, x, y)); return l && { x: l[0], y: l[1] }; };
 /* the way along the planned streets to a building, as the squares that are not laid yet */
 function way(S, b) { const from = {}, q = []; for (const k of ['7,7', '8,7', '7,8', '8,8']) { from[k] = ''; q.push(k); } const mine = new Set(G.tilesOf(b).map(t => t.join())); while (q.length) { const k = q.shift(), [x, y] = k.split(',').map(Number); for (const [a, c] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const n = a + ',' + c; if (!G.steps(x, y, a, c)) continue; if (mine.has(n)) { const o = []; for (let p = k; p; p = from[p]) { const [u, v] = p.split(',').map(Number); if (STREET.has(p) && !G.roadOn(S, u, v)) o.unshift([u, v]); } return o; } if (from[n] === undefined && STREET.has(n)) { from[n] = k; q.push(n); } } } return []; }
-function fit() { const S = G.fresh(0); S.age = 7; S.land = 5; for (const id of G.TT) S.tech[id] = G.T[id].ranks || 1; const no = []; for (const t of G.BT) if (!G.B[t].fixed) for (let i = 0; i < G.B[t].n[6]; i++) { const p = spot(S, t); if (!p) { no.push(t); continue; } const b = { i: S.next++, t, x: p.x, y: p.y, l: 1, r: null }; S.b.push(b); for (const [x, y] of way(S, b)) { const e = G.canRoad(S, x, y); if (e) no.push(`road ${x},${y}: ${e}`); S.road = G.withRoad(S.road || G.NO_ROAD, x, y, 1); } } const off = G.cutOff(S).map(b => b.t); console.log(`${S.b.length} buildings on ${G.roadList(S).length} squares of road. No room for: ${no.join(', ') || 'nothing'}. Without a road: ${off.join(', ') || 'none'}.`); return !no.length && !off.length; }
+function fit() {
+  const S = G.fresh(0), no = []; S.age = 7; S.land = G.RINGS; for (const id of G.TT) S.tech[id] = G.T[id].ranks || 1;
+  /* in the order of the ages, as a player would: nothing is planned ahead, and no building is ever moved */
+  for (let a = 1; a <= 7; a++) { S.land = a; for (const t of G.BT) if (!G.B[t].fixed) for (let i = a > 1 ? G.B[t].n[a - 2] : 0; i < G.B[t].n[a - 1]; i++) { const p = G.spotFor(S, t); if (!p) { no.push(t + ' in age ' + a); continue; } const b = { i: S.next++, t, x: p.x, y: p.y, l: 1, r: null }, w = (S.b.push(b), G.wayTo(S, [b])); if (!w && !G.joined(S, b)) { no.push('road to ' + t); continue; } for (const [x, y] of w || []) S.road = G.withRoad(S.road, x, y, 1); } const o = G.occupancy(S); let n = 0; for (let y = G.LO; y < G.HI; y++) for (let x = G.LO; x < G.HI; x++) if (G.tile(x, y) === 'land' && G.ringOf(x, y) <= a && !o[x + ',' + y] && !G.roadOn(S, x, y) && !G.inSquare(x, y)) n++; console.log(`Age ${a}: ${S.b.length} buildings, ${G.roadList(S).length} squares of road, ${n} squares still free`); }
+  const off = G.cutOff(S).map(b => b.t); console.log(`No room for: ${no.join(', ') || 'nothing'}. Without a road: ${off.join(', ') || 'none'}.`); return !no.length && !off.length;
+}
 
 function play(share, weeks, kinds = G.KIND, quiet, from) {
   const rand = G.rng(7), start = from || new Date(2026, 0, 5, 8).getTime(), S = G.fresh(start), logs = [], out = []; const raids = {}; let day = 0, wait = 0, buys = 0, idle = 0;
@@ -50,7 +55,7 @@ function play(share, weeks, kinds = G.KIND, quiet, from) {
         for (const k in G.ANIMALS) if (G.mods(S).animals[k] && S.age >= G.ANIMALS[k].age && (S.herd[k] || 0) < G.ANIMALS[k].n && G.herdSize(S) < G.herdCap(S)) c.push([G.cost.herd(k), () => !G.buyAnimal(S, logs, k, now), 1]);
         for (const k in G.UNITS) if (S.age >= G.UNITS[k].age && (S.army[k] || 0) < G.UNITS[k].n && G.armySize(S) < G.barracksRoom(S)) c.push([G.cost.unit(k), () => !G.hire(S, logs, k, now), .9]);
         if (S.wall < G.wallMax(S.age)) c.push([G.cost.wall(S.wall + 1), () => !G.buildWall(S, logs, now), .9]);
-        if (S.land < G.mods(S).ring && S.land < 5) c.push([G.cost.ring(S.land + 1), () => !G.clearLand(S, logs, now), .4]);
+        if (S.land < G.mods(S).ring && S.land < G.RINGS) c.push([G.cost.ring(S.land + 1), () => !G.clearLand(S, logs, now), .4]);
         /* once the studies of this age are done, what the next age costs is kept aside */
         const g0 = G.gateInfo(S, logs), hold = {}; if (g0) for (const k of G.CURS) if (k !== 'insight' && g0.tech >= g0.techNeed) hold[k] = g0.cost[k]; const bal = G.balance(S, logs), spare = p => G.CURS.every(k => !p[k] || !hold[k] || bal[k] - p[k] >= hold[k]);
         for (const [k, f] of c.map(q => [q, q[1]]).sort((a, b) => sum(a[0][0]) * a[0][2] - sum(b[0][0]) * b[0][2])) { if (!spare(k[0])) continue; if (G.canPay(S, logs, k[0])) { if (f()) { did = true; buys++; roads(); break; } } else if (G.CURS.every(q => !k[0][q] || G.balance(S, logs)[q] >= k[0][q])) wait++; }

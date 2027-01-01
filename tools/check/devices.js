@@ -1,6 +1,6 @@
 /* node tools/check/devices.js : a phone, a computer and a tablet with the same village, used in every order, with and without a connection. Nothing that was done may get lost */
 'use strict';
-const path = require('path'); global.window = global; for (const f of ['content.js', 'extra.js', 'data.js', 'rules.js']) require(path.join(__dirname, '../../js', f)); const G = global.G, copy = v => JSON.parse(JSON.stringify(v));
+const path = require('path'); global.window = global; for (const f of ['content.js', 'data.js', 'rules.js']) require(path.join(__dirname, '../../js', f)); const G = global.G, copy = v => JSON.parse(JSON.stringify(v));
 let bad = 0, rounds = 0, seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)], wrong = (w, log) => { bad++; if (bad < 6) console.log('WRONG ', w, '\n   ', log.slice(-14).join('; ')); }, KIND = Object.keys(G.KINDS), DECO = Object.keys(G.DECO);
 /* turns: the devices are used one after the other, and each one meets the account before and after something is built. Otherwise everybody does what they like */
 function play(turns) {

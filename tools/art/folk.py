@@ -25,6 +25,19 @@ def face(tris, eyes=1):
         L = [sit(SK, x, y, .0014)[0] for x, y in ((-.0185, .0585), (-.0095, .0535), (0, .0518), (.0095, .0535), (.0185, .0585))]; P.append(Clay().tube(L, [.0011, .0021, .0024, .0021, .0011], 6, 8).raw('#8c3b34').hold())
     return join(P, 1180)
 O['head'] = face(820)
+# what moves in a face: lids that come down over the eyes, eyes shut with joy, and a mouth that opens. The lids hang from their upper edge, so that they can be half closed
+TOP = .1205
+def lids(joy):
+    P = []
+    for s in (-1, 1):
+        p, n = sit(SK, s * .037, .101, -.0030); r = along(n); m = Clay().ell(p, (.0150, .0205, .0092), r, 12).raw('#ffffff', 1.); m.blend('#ff9f88', np.full(len(m.V), .10)); m.C *= .97; P.append(m); q = Vector((0, 0, 1)).rotation_difference(n)
+        L = [p + q @ Vector((u * .0135, (.0075 if joy else -.0085) * (1 - u * u) + (-.006 if joy else .0015), .0098 - .0038 * u * u)) for u in np.linspace(-1, 1, 7)]; P.append(Clay().tube(L, [.0012, .0022, .0026, .0027, .0026, .0022, .0012], 5, 9).raw('#3a2620'))
+    m = join(P); m.V -= (0, TOP, 0); return m
+O['lids'] = lids(0); O['joy'] = lids(1)
+def gape():
+    """an open mouth, set in front of the smile; the middle of it is the origin"""
+    p, n = sit(SK, 0, .0520, -.0010); m = Clay().ell((0, 0, 0), (.0175, .0150, .0052), f=lambda v: Vector((v.x * (1 - .18 * v.y), v.y, v.z)), seg=14).raw('#6d2230'); t = Clay().ell((0, -.0068, .0026), (.0102, .0062, .0040), seg=10).raw('#ef8a8a'); w = Clay().ell((0, .0098, .0022), (.0112, .0034, .0036), seg=10).raw('#fffaf0'); lip = Clay().tube([(math.sin(a) * .0172 * (1 - .18 * math.cos(a)), math.cos(a) * .0150, .0012) for a in np.linspace(0, 6.2832, 15)], .0017, 5, 22, caps=False).raw('#8c3b34'); return join([m, t, w, lip])
+O['gape'] = gape()
 
 # ---------- hair: chunky locks combed over the skull, then melted together ----------
 def lock(c, pts, r, flat=.55, k=1.): return c.tube(pts, [r * .55, r, r * .92, r * .25], 9, 12, flat=flat, up=(0, 1, .2))
@@ -152,7 +165,7 @@ def hood(void=False):
         for j in range(seg): F.append([i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j])
     c.add(V, F); m = c.raw(tint=1., crease=180); fold = np.sin(np.arctan2(m.V[:, 0], m.V[:, 1] - .1) * 5 + m.V[:, 2] * 60) * .0022 * ss(.06, -.04, m.V[:, 2]); m.V += m.normals() * fold[:, None]
     rim = Clay().tube([Vector((math.sin(a) * .0865, .096 + math.cos(a) * .0975, .086 - .012 * abs(math.sin(a)) - .02 * max(0, -math.cos(a)))) for a in np.linspace(0, 6.283, 21)], .0085, 8, 44, caps=False).raw(tint=1.); rim.C *= .8
-    cape = Clay().lathe([(.055, .052), (.075, .035), (.1, .006), (.122, -.03), (.136, -.062), (.14, -.066), (.134, -.066), (.112, -.03), (.08, .01)], 44, (0, -.012, -.008), (1, 1, .86), f=lambda x, y, z, a, i: (x * (1 + .05 * math.sin(a * 7) * ss(.03, -.06, y)), y + .006 * math.sin(a * 7 + 1) * ss(0, -.05, y), z * (1 + .05 * math.sin(a * 7) * ss(.03, -.06, y)))).raw(tint=1., crease=180); cape.C *= .94
+    cape = Clay().lathe([(.055, .052), (.075, .035), (.1, .006), (.122, -.03), (.136, -.062), (.14, -.066), (.134, -.066), (.112, -.03), (.08, .01)], 44, (0, -.012, -.016), (1.05, 1, 1.02), f=lambda x, y, z, a, i: (x * (1 + .05 * math.sin(a * 7) * ss(.03, -.06, y)), y + .006 * math.sin(a * 7 + 1) * ss(0, -.05, y), z * (1 + .05 * math.sin(a * 7) * ss(.03, -.06, y)))).raw(tint=1., crease=180); cape.C *= .94
     for q in (m, rim, cape): q.ao([m, cape] + ([] if void else [SK]), dist=.05, lo=.45, sky=.2)
     P = [m, rim, cape]
     if void:
@@ -185,41 +198,113 @@ def badger():
     for s in (-1, 1): p, n = sit(m, s * .044, .104, -.004); r = along(n); P.append(Clay().ell(p, (.0135, .0155, .0085), r, 14).raw('#fffdf6').hold()); P.append(Clay().ell(p + n * .0042, (.0088, .0108, .006), r, 12).raw('#1c1512').hold()); P.append(Clay().ell(p + n * .0092 + Vector((.003, .0045, 0)), .0032, seg=6).raw('#ffffff').hold())
     P.append(Clay().ell((0, .083, .122), (.0175, .013, .0115), seg=12).raw('#241d20').hold()); P.append(Clay().ell((-.005, .088, .1312), (.005, .003, .002), seg=6).raw('#8a8088')); L = [sit(m, u, w, .0002)[0] for u, w in ((-.016, .059), (-.008, .054), (0, .058), (.008, .054), (.016, .059))]; P.append(Clay().tube(L, [.0012, .002, .002, .002, .0012], 6, 12).raw('#4a3a36')); p, n = sit(m, .044, .104, .009); q = Vector((0, 0, 1)).rotation_difference(n); P.append(Clay().tube([p + q @ Vector((math.cos(a) * .0225, math.sin(a) * .0235, 0)) for a in np.linspace(0, 6.283, 17)], .0027, 7, 28, caps=False).raw('#eab33d')); P.append(Clay().tube([p + q @ Vector((.022, -.004, 0)), Vector((.088, .06, .058)), Vector((.086, .02, .05)), Vector((.06, -.012, .062))], .0012, 5, 12).raw('#eab33d')); return join(P, 2600)
 O['badger'] = badger()
+def badgerLids():
+    P = []
+    for s in (-1, 1): P.append(Clay().ell((s * .047, .1045, .0870), (.0190, .0200, .0130), (0, s * .42, 0), 12).raw('#4a423f'))
+    m = join(P); m.V -= (0, .1240, 0); return m
+O['blids'] = badgerLids()
 
-# ---------- bodies: the waist sits at 0, the neck at .205 ----------
+# ---------- bodies ---------- one soft skin of clothes over the bones, so that cloth stretches and folds instead of coming apart at the joints
+# They are sculpted standing with the arms held out a little. Here the waist sits at 0 and the neck at .205; WAIST lifts them onto their legs. Zones: 0 takes the colour of the coat, 1 of the sleeves, 2 of the trousers.
+WAIST, ARM = .192, math.radians(42)
+from rig import UP, FO, TH, SH
+JOINT = {}
+for s_, q_ in ((-1, 'R'), (1, 'L')):
+    S_ = A((s_ * .104, .170 + WAIST, 0)); d_ = A((s_ * math.sin(ARM), -math.cos(ARM), 0)); E_ = S_ + d_ * UP; W_ = E_ + d_ * FO; JOINT[q_] = (S_, E_, W_); H_ = A((s_ * .045, .207, 0)); K_ = H_ - (0, TH, 0); JOINT['leg' + q_] = (H_, K_, K_ - (0, SH, 0))
+BONES = [('pelvis', -1, (0, .168, 0), (0, .212, 0), .074, 0), ('belly', 0, (0, .222, 0), (0, .268, 0), .078, 0), ('chest', 1, (0, .285, 0), (0, .372, 0), .080, 0)]
+for k_, a_, r_ in (('up', 0, .030), ('fo', 1, .028)):
+    for q_, s_ in (('R', -1), ('L', 1)): BONES.append((k_ + q_, 0, tuple(JOINT[q_][a_]), tuple(JOINT[q_][a_ + 1]), r_, s_))
+for k_, a_, r_ in (('th', 0, .040), ('sh', 1, .034)):
+    for q_, s_ in (('R', -1), ('L', 1)): BONES.append((k_ + q_, 0, tuple(JOINT['leg' + q_][a_]), tuple(JOINT['leg' + q_][a_ + 1]), r_, s_))
+IX = {b[0]: i for i, b in enumerate(BONES)}
+UPPER, LOWER = ('pelvis', 'belly', 'chest', 'upR', 'upL', 'foR', 'foL'), ('pelvis', 'thR', 'thL', 'shR', 'shL')
+RIG = {}
+def weigh(m, names, soft=6, hem=None):
+    """which bones each point follows. hem: (from, to, share) - below that height a skirt goes along with the legs under it"""
+    idx, w = skin(m, [b if b[0] in names else (*b[:4], 0, 0) for b in BONES], soft)
+    if hem:
+        W = np.zeros((len(m.V), len(BONES))); np.put_along_axis(W, idx, w, 1); k = ss(hem[0], hem[1], m.V[:, 1]) * hem[2]; r = ss(.035, -.035, m.V[:, 0]); W *= (1 - k)[:, None]; W[:, IX['thR']] += k * r; W[:, IX['thL']] += k * (1 - r); idx = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, idx, 1); w /= w.sum(1, keepdims=True)
+    return idx, w
+def assemble(name, parts):
+    """parts: (mesh, weights, zone, fuzz)"""
+    ms = [p[0] for p in parts]; m = join(ms); m.skin = (np.concatenate([p[1][0] for p in parts]), np.concatenate([p[1][1] for p in parts])); m.zone = np.concatenate([np.broadcast_to(np.asarray(p[2], float), (len(p[0].V),)) for p in parts]); m.fur = np.concatenate([np.broadcast_to(np.asarray(p[3], float), (len(p[0].V),)) for p in parts]); m.N0 = None; RIG[name] = m
+up_ = lambda m: m.move((0, WAIST, 0))
+def sleeves(c, r=(.0345, .0330, .0300, .0285, .0275, .0272), to=.72):
+    """arms grow out of the shoulders of a torso that is not fused yet (waist at 0)"""
+    for q, s in (('R', -1), ('L', 1)): S, E, W = [p - (0, WAIST, 0) for p in JOINT[q]]; c.tube([S - (s * .030, .002, 0), S, mix(S, E, .55), E, mix(E, W, .4), mix(E, W, to)], list(r), 16, 26)
+    return c
+def arms(m):
+    """1 where a point belongs to a sleeve"""
+    return np.maximum(*[ss(.046, .036, seg_dist(m.V, *JOINT[q][:2])) * ss(.108, .120, m.V[:, 0] * s) + ss(.046, .036, seg_dist(m.V, *JOINT[q][1:])) for q, s in (('R', -1), ('L', 1))])
+def cuffs(tint=1., col='#ffffff', dark=.88):
+    P = []
+    for q, s in (('R', -1), ('L', 1)): cu = Clay().lathe([(.021, -.0665), (.0285, -.0675), (.0315, -.064), (.0315, -.052), (.0290, -.0485), (.024, -.0485)], 20).raw(col, tint=tint, crease=80); cu.C *= dark; cu.move(tuple(JOINT[q][1]), (0, 0, s * ARM)); P.append((cu.ao(dist=.03, lo=.7), weigh(cu, ('foR', 'foL'), 0), 1, .0))
+    return P
+def trousers():
+    """hips, knees and the tops of the boots"""
+    c = Clay().ell((0, .205, -.002), (.078, .040, .064), seg=20)
+    for q in 'RL': H, K, N = JOINT['leg' + q]; c.tube([H + (0, .012, 0), mix(H, K, .45), K, mix(K, N, .25), mix(K, N, .54)], [.0425, .0415, .0352, .0345, .0362], 16, 20)
+    m = c.fuse(.0052, 560, 3, tint=1.); m.ao(dist=.06, lo=.62, sky=.15); P = [(m, weigh(m, LOWER), 2, .35)]
+    for q in 'RL':
+        N = JOINT['leg' + q][1]; b = Clay().tube([(0, -.036, -.001), (0, -.06, -.002), (0, -SH, -.001)], [.0300, .0302, .0300], 14, 8).ell((0, -SH, 0), .0302, seg=14).fuse(.0046, 120, 3, '#6a462e').ao(dist=.05, lo=.6, sky=.2); cu = Clay().lathe([(.026, -.052), (.0355, -.052), (.0385, -.046), (.037, -.036), (.028, -.034)], 20).raw('#8a6242', crease=180); cu.ao([b], dist=.03, lo=.65)
+        for x in (b, cu): x.move(tuple(N)); P.append((x, weigh(x, ('sh' + q,), 0), 3, 0))
+    return P
 def torso(flare=.118, hem=-.03, folds=7, amp=.055):
     return Clay().lathe([(0, hem + .02), (flare * .8, hem + .012), (flare, hem), (flare * .985, hem + .018), (.094, .03), (.083, .058), (.09, .1), (.095, .14), (.088, .172), (.062, .194), (.038, .204), (0, .206)], 56, k=(1, 1, .84), f=lambda x, y, z, a, i: (x * (1 + amp * math.sin(a * folds + .5) * ss(.05, hem, y)), y, z * (1 + amp * math.sin(a * folds + .5) * ss(.05, hem, y)))).ell((-.08, .158, 0), (.036, .038, .04)).ell((.08, .158, 0), (.036, .038, .04))
+def creases(V, k=1.):
+    """cloth gathers at the elbows, under the arms and above the belt (waist at 0)"""
+    b = np.zeros(len(V)); W = V + (0, WAIST, 0)
+    for q, s in (('R', -1), ('L', 1)):
+        S, E, H = JOINT[q]; d = (H - S) / np.linalg.norm(H - S); t = (W - S) @ d; near = ss(.042, .030, np.linalg.norm(W - S - t[:, None] * d, axis=1)); b += near * np.exp(-((t - UP) / .020) ** 2) * np.sin((t - UP) * 420 + V[:, 2] * 60) * .0016; b += near * np.exp(-((t - .012) / .016) ** 2) * np.sin(t * 360 + V[:, 2] * 90) * .0011
+    a = np.arctan2(V[:, 0], V[:, 2]); return k * (b + np.exp(-((V[:, 1] - .078) / .016) ** 2) * np.sin(a * 13 + V[:, 1] * 160) * .0013)
 def belt(y=.052, r=.087, col='#5a3b28'):
     b = Clay().lathe([(r - .006, y - .011), (r + .005, y - .01), (r + .006, y + .009), (r - .006, y + .01)], 28, k=(1, 1, .85)).raw(col, crease=50); k = Clay().block((0, y, r * .85 + .005), (.036, .03, .009), .3).raw('#e6b84a'); h = Clay().block((0, y, r * .85 + .0095), (.018, .014, .004), .2).raw(col); return [b, k, h]
 def collar(col='#f7eddb'):
     c = Clay().lathe([(.036, .212), (.047, .214), (.06, .2), (.071, .183), (.07, .179), (.058, .188), (.044, .2)], 40, k=(1, 1, .92), f=lambda x, y, z, a, i: (x, y - .018 * math.exp(-(a if a < 3.14 else a - 6.283) ** 2 * 6) * (i in (2, 3, 4, 5)), z + (.004 if i in (3, 4) and math.cos(a) > .7 else 0))).raw(col, crease=70); return c
+def dressed(name, m, extra, hem, sleeve=True, fuzz=.6, cut_=None):
+    """m: the coat with its sleeves, waist at 0; extra: what is sewn on, as (mesh, zone)"""
+    P = []; up_(m); z = arms(m) if sleeve else np.zeros(len(m.V)); P.append((m, weigh(m, UPPER, 7, hem), (z > .5) * 1., fuzz))
+    for e, zone in extra: up_(e); P.append((e, weigh(e, UPPER, 2, hem), zone, 0))
+    assemble(name, P + (cut_ or []) + trousers())
 def tunic():
-    m = torso().fuse(.006, 620, 4, tint=1.); b = belt(); c = collar(); V = m.V; m.ao(b + [c], dist=.06, lo=.55, sky=.35); m.C *= mix(.9, 1.03, ss(-.03, .16, m.V[:, 1]))[:, None]; pk = []
+    m = sleeves(torso()).fuse(.0054, 1150, 3, tint=1., bump=creases); b = belt(); c = collar(); V = m.V; m.ao(b + [c], dist=.06, lo=.55, sky=.30); m.C *= mix(.9, 1.03, ss(-.03, .16, m.V[:, 1]))[:, None]; pk = []
     for s in (-1, 1): p, n = sit(m, s * .046, .01, -.0015); pk.append(Clay().block(p, (.036, .03, .009), .35, along(n)).raw('#e4e4e4', 1.))
     st = Clay()
     for i in range(3): p, n = sit(m, 0, .158 - i * .031, .0002); st.ell(p, (.0062, .0062, .004), along(n), 8)
-    c.ao([m], dist=.03, lo=.6, sky=.2); return join([m, *[q.ao([m], dist=.03, lo=.6, sky=.2) for q in b], c, *pk, st.raw('#f2e2bd')], 1050)
-O['body'] = tunic()
+    c.ao([m], dist=.03, lo=.6, sky=.2); dressed('man', m, [*[(q.ao([m], dist=.03, lo=.6, sky=.2), 3) for q in b], (c, 3), *[(q, 0) for q in pk], (st.raw('#f2e2bd'), 3)], (WAIST + .040, WAIST - .028, .62), cut_=cuffs())
+tunic()
 def suit():
-    m = torso(.1, -.022, 2, .0).fuse(.006, 560, 4, '#34475a'); V = m.V; sh = Clay().tube([(0, .197, .044), (0, .165, .0655), (0, .115, .0735), (0, .078, .07)], [.031, .034, .022, .004], 12, 18, .4, up=(0, 0, 1)).raw('#fbf5ea'); L = []
+    m = sleeves(torso(.1, -.022, 2, .0)).fuse(.0054, 1050, 3, tint=1., bump=creases); V = m.V; sh = Clay().tube([(0, .197, .044), (0, .165, .0655), (0, .115, .0735), (0, .078, .07)], [.031, .034, .022, .004], 12, 18, .4, up=(0, 0, 1)).raw('#fbf5ea'); L = []
     for s in (-1, 1): P = [sit(m, s * x, y, d)[0] for x, y, d in ((.034, .19, .002), (.041, .165, .0045), (.031, .13, .0048), (.012, .092, .003), (.004, .076, .001))]; L.append(Clay().tube(P, [.005, .0125, .0125, .008, .003], 8, 16, .38, up=(0, 0, 1)).raw('#4b6379'))
     t = Clay().ell((0, .184, .0665), (.011, .009, .008), seg=10).tube([(0, .176, .07), (0, .148, .0805), (0, .112, .0835), (0, .096, .081)], [.0045, .0085, .0115, .002], 8, 12, .4, up=(0, 0, 1)).raw(tint=1.); bt = Clay()
     for y in (.055, .024): p, n = sit(m, .012, y, 0); bt.ell(p, (.006, .006, .004), along(n), 8)
-    p, n = sit(m, .055, .135, .001); h = Clay().block(p + Vector((0, .004, 0)), (.022, .013, .006), .3, along(n)).raw(tint=1.); m.ao([sh, *L], dist=.05, lo=.55, sky=.35); c = collar('#fbf5ea'); return join([m, sh.ao([m, *L, t], dist=.03), *[q.ao([m], dist=.03, lo=.6) for q in L], t, bt.raw('#e6b84a'), h, c.ao([m], dist=.03, lo=.6)], 1250)
-O['suit'] = suit()
+    p, n = sit(m, .055, .135, .001); h = Clay().block(p + Vector((0, .004, 0)), (.022, .013, .006), .3, along(n)).raw(tint=1.); m.ao([sh, *L], dist=.05, lo=.55, sky=.30); c = collar('#fbf5ea'); ex = [(sh.ao([m, *L, t], dist=.03), 3), *[(q.ao([m], dist=.03, lo=.6), 3) for q in L], (t, 0), (bt.raw('#e6b84a'), 3), (h, 0), (c.ao([m], dist=.03, lo=.6), 3)]
+    # the jacket itself is always dark blue and takes the colour of the sleeves
+    P = []; up_(m); P.append((m, weigh(m, UPPER, 7, (WAIST + .030, WAIST - .022, .5)), 1, .45)); [(up_(e), P.append((e, weigh(e, UPPER, 2, (WAIST + .030, WAIST - .022, .5)), z, 0))) for e, z in ex]; assemble('suitman', P + cuffs(0., '#fbf5ea', 1.) + trousers())
+suit()
 def armour():
-    m = torso(.122, -.045, 8, .07).fuse(.0062, 420, 3, tint=1.); pl = Clay().lathe([(.05, .2), (.066, .192), (.092, .174), (.103, .146), (.104, .112), (.095, .078), (.09, .062), (.099, .052), (.099, .046), (.086, .05)], 44, k=(1, 1, .9), f=lambda x, y, z, a, i: (x, y, z + .012 * max(0, math.cos(a)) ** 8 * ss(.05, .11, y))).raw('#c3ccd1', crease=60); pa = Clay()
+    m = sleeves(torso(.122, -.045, 8, .07)).fuse(.0056, 900, 3, tint=1., bump=creases); pl = Clay().lathe([(.05, .2), (.066, .192), (.092, .174), (.103, .146), (.104, .112), (.095, .078), (.09, .062), (.099, .052), (.099, .046), (.086, .05)], 44, k=(1, 1, .9), f=lambda x, y, z, a, i: (x, y, z + .012 * max(0, math.cos(a)) ** 8 * ss(.05, .11, y))).raw('#c3ccd1', crease=60); pads = []
     for s in (-1, 1):
-        for k in range(3): pa.ell((s * (.102 + k * .008), .176 - k * .017, 0), (.037 - k * .002, .0225, .045 - k * .002), (0, 0, -s * .45), 16)
-    st = Clay().tube([(0, .19, .064), (0, .14, .108), (0, .07, .087)], [.004, .005, .004], 6, 12).raw('#e6b84a'); b = belt(.047, .099); pa = thin(pa.raw('#aeb9bf'), 560); m.ao([pl], dist=.06, lo=.5, sky=.3); return join([m, pl.ao([pa], dist=.05, lo=.55, sky=.3), pa.ao([pl], dist=.05, lo=.6, sky=.35), st, *b], 1300)
-O['armour'] = armour()
+        pa = Clay()
+        for k in range(3): pa.ell((s * (.102 + k * .010), .180 - k * .017, 0), (.039 - k * .002, .0225, .047 - k * .002), (0, 0, -s * .55), 14)
+        pads.append(thin(pa.raw('#aeb9bf'), 240))
+    st = Clay().tube([(0, .19, .064), (0, .14, .108), (0, .07, .087)], [.004, .005, .004], 6, 12).raw('#e6b84a'); b = belt(.047, .099); m.ao([pl], dist=.06, lo=.5, sky=.3); hem = (WAIST + .030, WAIST - .045, .66); P = []; up_(m); P.append((m, weigh(m, UPPER, 7, hem), (arms(m) > .5) * 1., .3))
+    for e in (pl.ao(pads, dist=.05, lo=.55, sky=.3), st): up_(e); P.append((e, weigh(e, ('chest',), 0), 3, 0))
+    for e in b: up_(e); P.append((e, weigh(e, UPPER, 2, hem), 3, 0))
+    for e, q in zip(pads, 'RL'): up_(e.ao([pl], dist=.05, lo=.6, sky=.35)); P.append((e, weigh(e, ('chest', 'up' + q), 2), 3, 0))
+    assemble('knight', P + cuffs() + trousers())
+armour()
 def cloak():
     seg = 48; rag = lambda a: .022 * math.sin(a * 9) + .014 * math.sin(a * 17 + 1)
     m = Clay().lathe([(.04, .2), (.07, .192), (.098, .168), (.116, .12), (.13, .05), (.146, -.04), (.158, -.125), (.152, -.122), (.12, -.04), (.1, .06), (.05, .15)], seg, f=lambda x, y, z, a, i: (x * (1 + .07 * math.sin(a * 6 + .7) * ss(.15, -.1, y)), y + rag(a) * ss(-.02, -.12, y), z * (1 + .07 * math.sin(a * 6 + .7) * ss(.15, -.1, y)))).raw(tint=1., crease=180); m.ao(dist=.08, lo=.45, sky=.3); m.C *= mix(.72, 1.02, ss(-.12, .12, m.V[:, 1]))[:, None]; f = Clay(); R = random.Random(2)
     for i in range(34): a = i / 34 * 6.283; r = .072 + R.random() * .012; f.tube([(math.sin(a) * r, .197 + R.random() * .01, math.cos(a) * r * .9), (math.sin(a) * (r + .03), .178, math.cos(a) * (r + .028) * .9)], [.013, .003], 7, 5)
-    f = f.fuse(.005, 420, 2, '#6d5a48').ao([m], dist=.03, lo=.55); p = Clay().ell((0, .176, .083), (.013, .013, .007), seg=12).raw('#c9a24a'); return join([m, f, p], 820)
-O['cloak'] = cloak()
+    f = f.fuse(.005, 420, 2, '#6d5a48').ao([m], dist=.03, lo=.55); p = Clay().ell((0, .176, .083), (.013, .013, .007), seg=12).raw('#c9a24a'); hem = (WAIST + .060, WAIST - .125, .72); P = []; T = ('pelvis', 'belly', 'chest')
+    for e, z, u in ((m, 0, .5), (f, 3, .9), (p, 3, 0)): up_(e); P.append((e, weigh(e, T, 4, hem if e is m else None), z, u))
+    s = Clay()
+    for q, sg in (('R', -1), ('L', 1)): S, E, W = JOINT[q]; s.tube([S - (sg * .020, .004, 0), S, mix(S, E, .5), E, mix(E, W, .72)], [.031, .0335, .0300, .0272, .0270], 14, 20)
+    s = s.fuse(.0050, 420, 2, tint=1.); s.ao(dist=.05, lo=.6, sky=.2); P.append((s, weigh(s, ('chest', 'upR', 'upL', 'foR', 'foL')), 1, .3)); assemble('rogue', P + cuffs() + trousers())
+cloak()
 
 if __name__ == '__main__':
-    import rig, gear; O.update(rig.O); O.update(gear.O)  # arms, hands and legs; tools
-    pack(O, '../../models/folk', 'folk')
+    import rig, gear; O.update(rig.O); O.update(gear.O)  # hands and feet; tools
+    pack(O, '../../models/folk', 'folk'); t = open('../../models/folk.js').read(); B = [[n, p, *[round(float(v), 4) for v in a]] for n, p, a, e, r, sd in BONES]; open('../../models/folk.js', 'w').write(t + ''.join(pack_rigged(k, m, BONES) for k, m in RIG.items()) + 'Object.assign(window.RIGS = window.RIGS || {}, { person: ' + json.dumps(B, separators=(',', ':')) + ' });\n')

@@ -51,5 +51,17 @@ B.leg = function (R, P, a, b, c, to, pole, flat, tip) {
 B.floor = function (R, P, list, r, g, fall) {
   for (let n = 1; n < list.length; n++) { const i = list[n - 1], j = list[n], a = P.p[i], L = R.off[j].length(); v1.copy(P.p[j]); const low = g + r, on = v1.y >= low; if (on && !(fall > .01)) continue; v1.y = on ? low + (v1.y - low) * (1 - fall) : low; v2.copy(v1).sub(a); v2.y = Math.max(-L * .96, Math.min(L * .96, v2.y)); const flat = Math.sqrt(Math.max(0, L * L - v2.y * v2.y)), h = Math.hypot(v2.x, v2.z) || 1e-6; v2.x *= flat / h; v2.z *= flat / h; v3.copy(P.p[j]).sub(a).normalize(); v4.copy(v2).normalize(); q2.setFromUnitVectors(v3, v4); for (let m = n - 1; m < list.length; m++) { const k = list[m]; if (m >= n) { P.p[k].sub(a).applyQuaternion(q2).add(a); } P.q[k].premultiply(q2); } }
 };
+/* ---------- People ---------- one skin of clothes for everybody who wears them. Their joints are worked out in folk.js and arrive here as matrices; three colours per person: coat, sleeves, trousers */
+const ZONE = ' vec3 zoneCol(){ float z = floor(xt.y * 255. + .5); return texture2D(uB, vec2(1. - (3.5 - min(z, 2.)) * uBS.x, (inst + .5) * uBS.y)).rgb; }';
+B.cloth = function (kind, n, scene, shadow) {
+  const nb = window.RIGS.person.length, W = nb * 3 + 4, data = new Float32Array(W * n * 4), tex = new V.DataTexture(data, W, n, V.RGBAFormat, V.FloatType), g0 = Clay.geo[kind], geo = new V.InstancedBufferGeometry(), u = { uB: { value: tex }, uBS: { value: new V.Vector2(1 / W, 1 / n) } }; for (const k in g0.attributes) geo.setAttribute(k, g0.attributes[k]); geo.setIndex(g0.index); tex.minFilter = tex.magFilter = V.NearestFilter; tex.generateMipmaps = false; geo.setAttribute('inst', new V.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); for (let i = 0; i < n; i++) data[(i + 1) * W * 4 - 4] = -9;
+  const m = soft(Clay.soft({ rigged: 3, rim: .62, weave: 1 }), u), old = m.onBeforeCompile; m.onBeforeCompile = s => { old(s); s.vertexShader = s.vertexShader.replace('mat4 bend()', ZONE + '\nmat4 bend()').replace(' instanceColor.xyz', ' zoneCol()'); }; m.customProgramCacheKey = () => 'rig-cloth';
+  const mesh = new V.InstancedMesh(geo, m, n); mesh.instanceColor = new V.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); mesh.instanceMatrix.setUsage(V.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = !!shadow; mesh.receiveShadow = true; mesh.count = 0;
+  if (shadow) { const dm = new V.MeshDepthMaterial({ depthPacking: V.RGBADepthPacking }); dm.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <begin_vertex>', 'vec3 transformed = (bend() * vec4(position, 1.)).xyz;'); }; dm.customProgramCacheKey = () => 'rig-cloth-depth'; mesh.customDepthMaterial = dm; }
+  scene.add(mesh); return { mesh, tex, data, W, nb };
+};
+/* bone k of person i: where it is now, seen from where it was sculpted */
+B.fit = (R, i, k, m) => { const e = m.elements, d = R.data; let o = (i * R.W + k * 3) * 4; for (let r = 0; r < 3; r++) { d[o++] = e[r]; d[o++] = e[4 + r]; d[o++] = e[8 + r]; d[o++] = e[12 + r]; } R.tex.needsUpdate = true; };
+B.dye = (R, i, z, c) => { const o = (i * R.W + R.nb * 3 + z) * 4; R.data[o] = c.r; R.data[o + 1] = c.g; R.data[o + 2] = c.b; R.tex.needsUpdate = true; };
 B.SHELLS = SHELLS;
 })();

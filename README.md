@@ -43,18 +43,24 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **Raids.** From the second age the witch's Brambles row over once a day. They jump off the boats and swarm the beach, and your fighters meet them with spears, arrows, cannonballs and lightning. Build walls and watchtowers, hire fighters, tap raiders to throw sparks, and spend energy on three powers: a barrage, a rally and a blinding flash. They can take goods and damage buildings, never your currencies, levels or settlers.
 - **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
 - **You lay the roads.** They cost a little of what the village makes, never what you earned, and a building only works when a road joins it to the Hearth.
+- **People with a life of their own.** They sit round the fire, dance when it gets dark, feed the ducks, throw snowballs, play tag, yawn, tie a boot, and tell each other things with their hands. Children run everywhere.
 - **Cats, kittens and rabbits** live in the village. Each has its own corner and its own character. They wash, stretch, chase butterflies, sit on roofs, run for shelter when it rains, pounce into snow and leave paw prints in it, and purr when you tap them.
 
 ![Cats, kittens and rabbits](docs/pets.svg)
+
+- **Birds.** A pair of ducks leads its ducklings down the brook and comes when somebody throws crumbs. Gulls sit on the rocks, robins and tits hop about the lawn and fly up when a cat comes near. Every flight feather folds on its own.
 
 - **The island keeps your time.** Sunrise, sunset and seasons follow your device.
 - **Music** changes with the age, the kind of session, and whoever is talking. You can make your own lists for the village and for the clock, including rain, brown noise and binaural focus tones. The tunes are all played by code.
 - **The village has a sound.** From high up it is a soft murmur. Zoom in and you hear what is there: the fire, waves on the shore, hammers landing on a building site, birds, animals, people talking. Settings has a slider for it, and it stops while your clock runs.
 - **Wind** rolls across the island in gusts: grass bends, boughs bounce, tent cloth ripples, leaves blow past.
 - **Nobody walks through anything.** Everything that stands in the village is on one map of solid ground, doors open and close, and hands are placed on what they hold.
-- **Pacing:** an hour pays the same in every village. About 38 useful hours a week finishes the game in roughly 97 weeks; twice that takes about 57.
+- **Pacing:** an hour pays the same in every village. About 38 useful hours a week finishes the game in roughly 96 weeks; twice that takes about 55.
+- **Room to build.** The island grows with every age, and a finished village still has about 150 free squares for gardens and ideas of your own.
 
-![Gorm, chief of the Brambles](docs/raiders.svg)
+The ones who talk to you are drawn live: each is one soft skin over a skeleton with every finger joint, and their mouths follow the words.
+
+![Grizel, Wren, Burdock and Gorm](docs/characters.svg)
 
 ![A raid](docs/raid.svg)
 
@@ -83,7 +89,7 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/data.js`, `js/rules.js` | The tables (buildings, research, ages), and all prices and logic. No drawing, no storage; runs in Node |
 | `js/models.js` | Every building, made from simple shapes in code, and the rule that keeps things from standing inside each other |
 | `js/trees.js` | The trees: grown from a rule, with leaves drawn in code |
-| `js/folk.js` | The villagers: how their parts, clothes and tools fit together, and how they move |
+| `js/folk.js`, `js/habits.js` | The villagers: how their parts, clothes and tools fit together and how they move; what they do with their day |
 | `js/clay.js`, `models/` | The sculpted things (people, hands, trees, grass, animals, fire logs), their soft material, the wind and the flames |
 | `js/sound.js`, `sound/` | The sounds of the village, placed on the map |
 | `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
@@ -91,10 +97,10 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/battle.js` | The raids: who fights whom, what flies, the health bars and your powers |
 | `js/roads.js` | How roads are drawn, and how the player lays them |
 | `js/lawn.js` | The grass: carpets of blades that follow the camera, flowers, fallen leaves, and the fine detail of the ground |
-| `js/pets.js`, `js/bones.js` | What the cats and rabbits do all day; the skeletons, fur and soft skin they do it with |
+| `js/pets.js`, `js/birds.js`, `js/bones.js` | What the cats, rabbits and birds do all day; the skeletons, fur and soft skin they do it with |
 | `js/marks.js` | Paw prints in snow, puddles and splashes |
 | `js/scenes.js` | The camera and people in a session, the falling star |
-| `js/cast.js` | The big talking characters and their poses |
+| `js/cast.js`, `models/cast.js` | The four who talk, drawn live: skeletons, faces, hands, hair that swings, lips that follow the text |
 | `js/music.js` | The tunes and the instruments that play them |
 | `js/story.js` | The story, the guided tour and the help |
 | `js/screens.js` | The building, journal and settings screens |
@@ -112,8 +118,8 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `server/firestore.rules` | What each player may read and write |
 | `tools/rules/` | A small engine that runs the rules file in Node, and its tests; `official.mjs` tests it with Google's emulator |
 | `tools/check/` | Opens villages of older versions and thousands of damaged ones, and plays random histories of three devices |
-| `js/content.js`, `js/extra.js` | Names, villager lines, visitors, keepsakes, the witch's letters |
-| `tools/art/` | The Blender scripts that sculpt everything in `models/` (`pip install bpy numpy`, then for example `python3 folk.py` in that folder) |
+| `js/content.js` | Names, villager lines, visitors, keepsakes, the witch's letters |
+| `tools/art/` | The Blender scripts that sculpt everything in `models/` (`pip install bpy numpy scikit-image`, then for example `python3 folk.py` in that folder) |
 | `tools/sound/` | The script that cuts and packs the recordings |
 | `tools/simulate.js` | A bot that plays the game to check the pacing |
 
