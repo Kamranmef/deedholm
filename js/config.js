@@ -12,7 +12,7 @@ window.DEEDHOLM_FIREBASE = {
 };
 
 /* The address players can write to about privacy, reports and the terms. It is shown on privacy.html and terms.html. While it is empty they are sent to the project page on GitHub. */
-window.DEEDHOLM_CONTACT = "";
+window.DEEDHOLM_CONTACT = "kaamchess@gmail.com";
 
 /* Messages between friends. Ready-made lines are always there. Typing is for friends who both said they are 18 or over, and only while this is true.
    Read "Before you switch typing on" in SETUP-ACCOUNTS.md first: in the UK it brings duties under the Online Safety Act. */
@@ -20,4 +20,4 @@ window.DEEDHOLM_CHAT = { typing: false };
 
 /* Dev Mode, for testers. What is kept here is a fingerprint of the code, not the code itself. It is made in 250,000 rounds, which makes guessing slow. Leave hash empty to switch Dev Mode off. */
 window.DEEDHOLM_DEV = { salt: "2ad60bbc16dea0e90ddcc3d727219d76", rounds: 250000, hash: "acea0462a3fe531f3a927d272953b794276cb8948e55fe572ff9522038ffcbb5" };
-window.DEEDHOLM_VERSION = "3.8";
+window.DEEDHOLM_VERSION = "3.9";

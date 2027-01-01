@@ -62,9 +62,10 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 
 On the live site, press the cup at the top to make an account. You can also play without one: the village is then saved in your browser, with a backup in Settings. With an account players get the same village on every device, a unique village name, friends, weekly and all-time rankings scored from server-timed sessions, boards for bench press, squat and deadlift (these are typed in, so they run on trust), and can visit and raid each other's villages. Accounts run on Firebase. For your own copy of the game, make your own free project ([SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)) or empty `js/config.js`.
 
+- **Safety.** A word filter covers swear words, also disguised ones, and never sends slurs. Whoever runs the game has a page with the reports, and can warn, shut the chat or suspend for any number of days, give a village a plain name, or close an account. Players are told why and can appeal; the ladder is in the [terms](https://kamranmef.github.io/deedholm/terms.html).
 - **Friends.** Find a village by its name and ask. Friends see each other's streaks, visit, and send each other lines. Anybody can be blocked or reported. Only friends can write to each other, and typing is for adults only (and off on the live site).
 - **Phone first.** The village and the journal live on the player's device. The account holds one small compressed copy, sent after each session.
-- **Who may do what** is decided by [server/firestore.rules](server/firestore.rules). `node tools/rules/test.js` checks it: 170 things a player may or may not do.
+- **Who may do what** is decided by [server/firestore.rules](server/firestore.rules). `node tools/rules/test.js` checks it: 210 things a player may or may not do.
 - [Privacy](https://kamranmef.github.io/deedholm/privacy.html) and [terms](https://kamranmef.github.io/deedholm/terms.html).
 
 ## Put it on your phone
@@ -104,6 +105,7 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/store.js`, `js/cloud.js` | Saving on the device and the copy in the account; server-timed sessions, rankings, friends |
 | `js/dev.js` | Dev Mode: tools for testers, opened in Settings with a code. Only fetched while it is on |
 | `js/pals.js` | The friends page, messages, blocking and reporting |
+| `js/words.js`, `js/mod.js` | The word filter; what players are told about decisions, and the page for whoever looks after the game |
 | `server/firestore.rules` | What each player may read and write |
 | `tools/rules/` | A small engine that runs the rules file in Node, and its tests |
 | `js/content.js`, `js/extra.js` | Names, villager lines, visitors, keepsakes, the witch's letters |

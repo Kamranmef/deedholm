@@ -196,3 +196,5 @@ textarea.big{min-height:min(300px,34vh)}.paybox{display:flex;flex-wrap:wrap;gap:
 .agree{align-items:flex-start;border:0;cursor:pointer}.agree input,.pop .line input[type=radio]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--craft)}.pop .line{cursor:pointer}a{color:var(--tc)}#visit a,.news a{color:inherit}
 .chatF .chips{flex-wrap:nowrap;padding-bottom:4px}@media(min-width:900px) and (pointer:fine){.chatF .chips{flex-wrap:wrap;max-height:152px;overflow:hidden auto}}#body>.streak{margin-bottom:12px}.chatT{position:sticky;top:-4px;z-index:2;background:var(--panel);padding:4px 0 8px}
 .site.cut{background:#cf4520;color:#fff}.cutOff{width:100%;text-align:left;gap:12px;align-items:center;margin:0 0 14px;background:light-dark(#fdeee8,#3a221a);color:inherit}.cutOff svg{flex:none;width:26px;height:26px;color:light-dark(#cf4520,#ff9b78)}
+.modM{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:260px;overflow:auto}#modW,#modS{width:100%}
+.modB{margin-top:12px}.modB.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.modB .btn:not(.main),.modB .chip:not(.on){background:var(--panel)}.modB.three .btn{padding:8px 6px}

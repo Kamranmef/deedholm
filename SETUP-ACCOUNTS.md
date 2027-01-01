@@ -51,9 +51,17 @@ The values in `js/config.js` are safe to publish. They only say which project to
 
 You are holding other people's email addresses, journals and messages. `privacy.html` and `terms.html` say so; change them if you host your own copy, and put an address people can write to in `js/config.js` (`DEEDHOLM_CONTACT`). Delete an account if someone asks. They can also do it themselves in the game, under **Your account**.
 
-## Look at the reports
+## Look after the game
 
-Players can report a chat or a village. Nothing sends you an email: open the Firebase console, **Firestore**, **Data**, and look in `reports` every few days. `about` is the player's id; their name and village are in `ranks` under the same id. To close an account, delete the user under **Authentication** and their documents in `ranks`, `names` and `pals`.
+Players can report a chat or a village, and the word filter reports somebody who keeps typing swear words or slurs. To see that inside the game you have to be on the staff list, which can only be changed here:
+
+1. In the Firebase console open **Firestore**, **Data**, `names`, and then the document with the name of your own village in small letters. Copy the value of `uid`.
+2. Press **Start collection**, name it `staff`, and paste the `uid` as the **Document ID**. It needs no fields: remove the empty one, or leave any name and value. Save.
+3. Open the game again. **Your account** now has a **Reports** button, and a badge appears when there is something new.
+
+From that page you can close a report, warn, shut the chat or suspend for any number of days or for good, give a village a plain name, or close an account. The player is told what, why and for how long, and everything except closing an account can be taken back. `cases` keeps the history of each player, `bans` what is in force.
+
+Closing an account deletes everything in the database. The email address stays under **Authentication** until you delete it there, which is best done once the time for an appeal is over. The steps and the red lines are in `terms.html`. Keep to them, so that everybody is treated the same.
 
 ## Before you switch typing on
 

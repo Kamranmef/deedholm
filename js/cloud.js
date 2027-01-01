@@ -2,13 +2,12 @@
    What each player may read and write is decided by server/firestore.rules, not here. C.old is true while the server still has the rules of version 3.6: then the game saves the old way and friends stay shut. */
 (function () {
 'use strict';
-const cfg = window.DEEDHOLM_FIREBASE || {}, C = { on: !!cfg.apiKey && !(window.claude && window.claude.use), user: null, me: null, ready: false, old: undefined, band: '', pals: [], onChange: () => {}, onPals: () => {} };
+const cfg = window.DEEDHOLM_FIREBASE || {}, C = { on: !!cfg.apiKey && !(window.claude && window.claude.use), user: null, me: null, staff: false, ready: false, old: undefined, band: '', pals: [], onChange: () => {}, onPals: () => {} };
 let auth, db, FV, Blob; const keyOf = n => n.toLowerCase().replace(/[ _-]/g, ''), OK = /^[\p{L}\p{N}][\p{L}\p{N} _-]{1,18}[\p{L}\p{N}]$/u;
 /* only A to Z may be capitals, so that every device and the server agree on the lower-case form */
 const tidy = n => n.trim().replace(/\s+/g, ' ').replace(/[^\x00-\x7f]/g, c => c.toLowerCase()); C.tidy = tidy;
-/* names nobody should be able to take, or that are unkind; kept short on purpose */
-const NO = /(admin|moderator|official|grizel|burdock|fuck|shit|cunt|nigg|fagg|rape|nazi|hitler|porn|bitch|slut|whore|retard)/i;
-C.checkName = n => { n = n.trim().replace(/\s+/g, ' '); if (n.length < 3) return 'At least 3 letters or numbers.'; if (n.length > 20) return 'At most 20 characters.'; if (!OK.test(n) || keyOf(n).length < 3) return 'Use letters, numbers, spaces and dashes.'; if (NO.test(keyOf(n))) return 'Please pick a different name.'; return ''; };
+/* names nobody should be able to take, or that are unkind, are stopped by js/words.js */
+C.checkName = n => { n = n.trim().replace(/\s+/g, ' '); if (n.length < 3) return 'At least 3 letters or numbers.'; if (n.length > 20) return 'At most 20 characters.'; if (!OK.test(n) || keyOf(n).length < 3) return 'Use letters, numbers, spaces and dashes.'; if (Words.badName(n)) return 'Please pick a different name.'; return ''; };
 const one = src => new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = () => j(new Error('network')); document.head.append(s); });
 /* from this site if the copy in lib/firebase is there, or else from Google */
 const script = src => one(src).catch(() => one(src.replace('lib/firebase/', 'https://www.gstatic.com/firebasejs/13.5.1/')));
@@ -61,7 +60,7 @@ function packer(id) {
     async fresh() { const d = await pk.get(srv); if (!d.exists || mark(d.data()) === seen) return null; seen = mark(d.data()); return unpack(d.data()); },
   };
 }
-C.link = async () => { const id = C.user.uid; try { const r = await Store.join(packer(id)); setTimeout(() => { if (C.old === false) { C.line(); C.who(); C.watch(); } }, 1500); return r; } catch (e) { C.old = true; return linkOld(); } };
+C.link = async () => { const id = C.user.uid; try { const r = await Store.join(packer(id)); setTimeout(() => { if (C.old === false) { C.line(); C.who(); C.watch(); C.isStaff(); } }, 1500); return r; } catch (e) { C.old = true; return linkOld(); } };
 /* how it was done up to version 3.6: for a server whose rules have not been published again yet */
 const linkOld = () => { const id = C.user.uid, sv = db.doc('saves/' + id), lg = sv.collection('logs'); return Store.link({ mode: 'account', delay: 4000, saveVillage: s => { C.publish(s); return sv.set({ rev: s.rev, data: JSON.stringify(s), at: FV.serverTimestamp() }); }, saveMonth: (m, o) => lg.doc(m).set({ data: JSON.stringify(o) }), watchVillage: (f, e) => sv.onSnapshot({ includeMetadataChanges: true }, d => { if (d.metadata.hasPendingWrites || d.metadata.fromCache) return; f(d.exists ? JSON.parse(d.data().data) : null); }, e), watchDeeds: (f, e) => lg.onSnapshot({ includeMetadataChanges: true }, q => { if (q.metadata.hasPendingWrites || q.metadata.fromCache) return; f(q.docs.flatMap(d => Object.values(JSON.parse(d.data().data)))); }, e) }); };
 /* what others see is sent at most every half hour, and only if it has changed. Finishing a session sends the points at once */
@@ -99,7 +98,7 @@ C.mail = async () => { if (!live()) return []; const q = await db.collection(`ma
 
 /* ---------- Age group and terms ----------
    Only the group is kept, and only the player can read it. Typing messages needs both friends to be 18 or over. */
-C.TERMS = 1; C.who = async () => { if (C.old !== false || !C.user) return ''; const k = Store.keep('who'); if (k && k.id === C.user.uid) { C.band = k.age; return k.age; } const d = await db.doc('people/' + C.user.uid).get(); C.band = d.exists ? d.data().age : ''; C.since = d.exists && d.data().at && d.data().at.toMillis ? d.data().at.toMillis() : 0; if (d.exists) Store.keep('who', { id: C.user.uid, age: C.band, at: C.since }); C.onPals(); return C.band; };
+C.TERMS = 2; C.who = async () => { if (C.old !== false || !C.user) return ''; const k = Store.keep('who'); if (k && k.id === C.user.uid) { C.band = k.age; return k.age; } const d = await db.doc('people/' + C.user.uid).get(); C.band = d.exists ? d.data().age : ''; C.since = d.exists && d.data().at && d.data().at.toMillis ? d.data().at.toMillis() : 0; if (d.exists) Store.keep('who', { id: C.user.uid, age: C.band, at: C.since }); C.onPals(); return C.band; };
 C.setAge = async age => { if (C.old !== false) return; const r = db.doc('people/' + C.user.uid); await r.set({ age, terms: C.TERMS, at: FV.serverTimestamp() }); C.band = age; Store.keep('who', { id: C.user.uid, age, at: Clock.now() }); if (age === 'adult') for (const p of C.pals) if (p.ok && !p.w) pal(p.pid).update({ w: true }).catch(() => { }); C.onPals(); };
 
 /* ---------- Friends ----------
@@ -109,15 +108,41 @@ C.watch = () => { if (unPals || C.old !== false || !C.me) return; const id = C.u
 C.unwatch = () => { if (unPals) unPals(); unPals = null; C.pals = []; };
 /* by its exact name, whatever the capitals and spaces */
 C.find = async n => { await C.load(); const k = keyOf(tidy(n)); if (k.length < 3) throw own('Type at least three letters of the name.'); const d = await db.doc('names/' + k).get(); if (!d.exists) return null; const id = d.data().uid, r = await db.doc('ranks/' + id).get(); return r.exists ? { id, name: r.data().name, age: r.data().age, prog: r.data().prog, streak: r.data().streak || 0, sd: r.data().sd || 0, snap: r.data().hide ? '' : r.data().snap } : null; };
-C.ask = async id => { const me = C.user.uid, was = C.pals.find(p => p.id === id); if (was) return was.ok || was.mine ? null : C.accept(was); await pal(pair(me, id)).set({ u: [me, id].sort(), by: me, ok: false, w: false, n: { [me]: C.me.name }, m: [], rd: {}, at: FV.serverTimestamp() }); };
+C.ask = async id => { if (window.Mod && Mod.ban()) throw own('You cannot send friend requests at the moment. The reason is under Your account.'); const me = C.user.uid, was = C.pals.find(p => p.id === id); if (was) return was.ok || was.mine ? null : C.accept(was); await pal(pair(me, id)).set({ u: [me, id].sort(), by: me, ok: false, w: false, n: { [me]: C.me.name }, m: [], rd: {}, at: FV.serverTimestamp() }); };
 C.accept = async p => { const go = w => pal(p.pid).update({ ok: true, w, ['n.' + C.user.uid]: C.me.name, at: FV.serverTimestamp() }); if (C.band !== 'adult') return go(false); try { await go(true); } catch (e) { if (e.code !== 'permission-denied') throw e; await go(false); } };
 C.drop = p => pal(p.pid).delete();
-C.say2 = async (p, x) => { const id = C.user.uid; await db.runTransaction(async t => { const d = await t.get(pal(p.pid)); if (!d.exists) throw own('You are not friends any more.'); const m = d.data().m, mine = m.length && m[m.length - 1].f === id ? m[m.length - 1].t : 0, at = Math.max(Clock.now(), mine + 700); t.update(pal(p.pid), { m: [...m, { f: id, t: Math.floor(at), ...x }].slice(-40), at: FV.serverTimestamp() }); }); };
+C.say2 = async (p, x) => { if (window.Mod && Mod.ban()) throw own('You cannot send messages at the moment. The reason is under the chat.'); const id = C.user.uid; await db.runTransaction(async t => { const d = await t.get(pal(p.pid)); if (!d.exists) throw own('You are not friends any more.'); const m = d.data().m, mine = m.length && m[m.length - 1].f === id ? m[m.length - 1].t : 0, at = Math.max(Clock.now(), mine + 700); t.update(pal(p.pid), { m: [...m, { f: id, t: Math.floor(at), ...x }].slice(-40), at: FV.serverTimestamp() }); }); };
 C.seen = p => { if (!p.news) return; p.news = 0; p.rd = Math.floor(Clock.now()); pal(p.pid).update({ ['rd.' + C.user.uid]: p.rd }).catch(() => { }); };
 /* the player who is blocked is not told. They cannot ask again, and no raid notes come from them */
 let blocks = null; C.blocks = async () => { if (!blocks) { const d = await db.doc('blocks/' + C.user.uid).get(); blocks = d.exists ? d.data().l : {}; } return blocks; };
 C.block = async (id, name) => { const l = { ...await C.blocks(), [id]: name || 'A village' }; await db.doc('blocks/' + C.user.uid).set({ l }); blocks = l; const p = C.pals.find(q => q.id === id); if (p) await C.drop(p); };
 C.unblock = async id => { const l = { ...await C.blocks() }; delete l[id]; await db.doc('blocks/' + C.user.uid).set({ l }); blocks = l; };
-C.report = async (id, name, why, note, m) => { const day = Math.floor(Clock.now() / 864e5), me = C.user.uid; try { await db.doc(`reports/${me}_${id}_${day}`).set({ by: me, about: id, name: String(name).slice(0, 20), why, note: String(note || '').slice(0, 300), m: (m || []).slice(-20), day, at: FV.serverTimestamp() }); } catch (e) { if (e.code === 'permission-denied') throw own('You have already reported this village today. It will be looked at.'); throw e; } };
+C.report = async (id, name, why, note, m) => { const day = Math.floor(Clock.now() / 864e5), me = C.user.uid; try { await db.doc(`reports/${me}_${id}_${day}`).set({ by: me, about: id, name: String(name).slice(0, 20), why, note: String(note || '').slice(0, 300), m: (m || []).slice(-20), day, at: FV.serverTimestamp(), open: true }); } catch (e) { if (e.code === 'permission-denied') throw own('You have already reported this village today. It will be looked at.'); throw e; } };
+
+/* ---------- Looking after the game ----------
+   Who is staff is a list in the database that nobody can write from the game. The answer is kept on the device, so that asking costs next to nothing. */
+C.isStaff = async () => { const id = C.user.uid, k = Store.keep('staff'), old = k && k.id === id && Date.now() - k.t < (k.v ? 864e5 : 6048e5); if (old) C.staff = k.v; else try { C.staff = (await db.doc('staff/' + id).get()).exists; Store.keep('staff', { id, v: C.staff, t: Date.now() }); } catch (e) { C.staff = false; } if (C.staff && window.Mod) Mod.look(true).catch(() => { }); C.onPals(); return C.staff; };
+/* what was decided about this player. Kept on the device; asked for again when a word from staff comes, or when the database refuses something */
+C.ban = async force => { if (!C.user || C.old !== false) return null; const id = C.user.uid, k = Store.keep('ban'); if (!force && k && k.id === id) return k; const d = await db.doc('bans/' + id).get(), v = d.exists ? d.data() : {}; const b = { id, chat: v.chat || 0, all: v.all || 0, gone: !!v.gone, why: v.why || '', say: v.say || '' }; Store.keep('ban', b); if (C.me) C.me.lock = b.all; C.onChange(); C.onPals(); return b; };
+C.reports = async () => { const q = await db.collection('reports').orderBy('at', 'desc').limit(60).get(), l = q.docs.map(d => ({ rid: d.id, ...d.data() })), old = l.filter(r => r.open === false && Clock.now() - r.day * 864e5 > 31536e6); for (const r of old) db.doc('reports/' + r.rid).delete().catch(() => { }); return l.map(r => ({ ...r, t: r.day * 864e5, m: r.m || [], name: r.name || 'A village' })); };
+C.caseOf = async id => { const d = await db.doc('cases/' + id).get(); return d.exists ? { l: d.data().l || [] } : { l: [] }; };
+C.bans = async () => (await db.collection('bans').orderBy('at', 'desc').limit(80).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+/* one decision. what: none, warn, chat, all, name, gone or lift. o: {days (0 is for good), why, say} */
+C.judge = async (id, name, what, o, rids) => {
+  const t = Clock.now(), at = FV.serverTimestamp(), till = o.days ? Math.floor(t + o.days * 864e5) : 9e15, rk = db.doc('ranks/' + id), b = db.batch(), [bd, cd, rd] = await Promise.all([db.doc('bans/' + id).get(), db.doc('cases/' + id).get(), rk.get()]), was = bd.exists ? bd.data() : { chat: 0, all: 0, n: 0 }, r = rd.exists ? rd.data() : null;
+  const ban = { name: String(name).slice(0, 20), chat: was.chat || 0, all: was.all || 0, gone: !!was.gone, why: o.why || '', say: o.say || '', n: was.n || 0, at }; let plainName = '';
+  for (const q of rids) b.update(db.doc('reports/' + q), { open: false, done: what, t2: Math.floor(t) });
+  if (what !== 'none') {
+    const row = { t: Math.floor(t), what, why: o.why || '', say: o.say || '' }; if (what === 'chat' || what === 'all') row.days = o.days; b.set(db.doc('cases/' + id), { l: [...(cd.exists ? cd.data().l || [] : []), row].slice(-40) });
+    if (what === 'warn') ban.n++; if (what === 'chat') ban.chat = till; if (what === 'all') ban.all = till; if (what === 'gone') Object.assign(ban, { gone: true, all: 9e15, chat: 9e15 }); if (what === 'lift') Object.assign(ban, { gone: false, all: 0, chat: 0, why: '', say: '' });
+    if (what !== 'name') b.set(db.doc('bans/' + id), ban);
+    if (r && what === 'all') b.update(rk, { hide: true, snap: '', lock: till, at }); if (r && what === 'lift' && r.lock) b.update(rk, { lock: 0, at });
+    if (r && what === 'name') { for (let i = 0; i < 20 && !plainName; i++) { const n = 'Village ' + (1000 + Math.floor(Math.random() * 9000)); if (await C.free(n)) plainName = n; } b.set(db.doc('names/' + keyOf(plainName)), { uid: id }); b.delete(db.doc('names/' + r.key)); b.update(rk, { name: plainName, key: keyOf(plainName), at }); }
+    if (what !== 'gone') b.set(db.doc(`mail/${id}/in/mod_${Math.floor(t)}`), { mod: true, what, why: o.why || '', say: o.say || '', until: what === 'chat' || what === 'all' ? till : 0, name: plainName, day: Math.floor(t / 864e5), at });
+    else if (r) { b.delete(rk); b.delete(db.doc('names/' + r.key)); }
+  }
+  await b.commit(); if (['all', 'gone', 'name'].includes(what)) await db.doc('board/main').update({ ['p.' + id]: FV.delete() }).catch(() => { });
+  if (what === 'gone') { const q = await db.collection('pals').where('u', 'array-contains', id).get(), d = [...q.docs.map(x => x.ref), ...['packs/', 'people/', 'blocks/', 'sessions/'].map(c => db.doc(c + id))]; for (let i = 0; i < d.length; i += 400) { const w = db.batch(); for (const x of d.slice(i, i + 400)) w.delete(x); await w.commit(); } } C.stale();
+};
 window.Cloud = C;
 })();
