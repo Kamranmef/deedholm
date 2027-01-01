@@ -94,6 +94,10 @@ const weekKey = t => { const d = new Date(t); d.setHours(12, 0, 0, 0); d.setDate
 const addDays = (k, n) => { const d = new Date(fromKey(k)); d.setDate(d.getDate() + n); return dayKey(d); };
 
 /* seeded random, so a day's notices are the same on every device */
+/* Two village names that look the same are the same name: capitals, spaces and dashes do not count, and neither do letters of another alphabet that are drawn alike (Cyrillic and Greek ones beside
+   Latin, the Arabic and the Persian way to write the same letter). Nobody can pass for somebody else that way. server/firestore.rules has the same list (keyOf) */
+const ALIKE = [['[ _-]', ''], ['[\u0640\u064b-\u065f\u0670]', ''], ['[\u0430\u03b1\u0622\u0623\u0625\u0627\u0671]', 'a'], ['\u0432', 'b'], ['\u0441', 'c'], ['[\u0435\u0451]', 'e'], ['[\u043d\u04bb\u0629\u0647\u06c0\u06c1\u06d5]', 'h'], ['[\u0131\u0456\u0457\u03b9]', 'i'], ['\u0458', 'j'], ['[\u043a\u03ba\u0643\u06a9]', 'k'], ['\u043c', 'm'], ['[\u043e\u03bf]', 'o'], ['[\u0440\u03c1]', 'p'], ['\u0455', 's'], ['[\u0442\u03c4]', 't'], ['\u03c5', 'u'], ['\u03bd', 'v'], ['[\u0624\u0648]', 'w'], ['[\u0445\u03c7]', 'x'], ['[\u0443\u0626\u0649\u064a\u06cc]', 'y']].map(([r, t]) => [new RegExp(r, 'gu'), t]);
+const nameKey = n => ALIKE.reduce((s, [r, t]) => s.replace(r, t), String(n).toLowerCase());
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const rng = seed => { let a = typeof seed === 'string' ? hash(seed) : seed; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
@@ -228,7 +232,7 @@ function helpAlong(S, ms, now) { if (S.voy && S.voy.at) S.voy.at.t1 = Math.max(n
    A session pays for time up to the last "still going" tap plus one stretch, so a forgotten clock cannot run all night. */
 const STRETCH = { workout: 4 * H, study: 4 * H, project: 4 * H, work: 8 * H }, SES_MIN = 5;
 /* pom: {f, r, l} minutes of focus, short rest, long rest; ph is f (focus), r (resting) or w (rested, waiting for you); blk is the time on the clock when this focus began */
-function sesStart(S, k, a, now, o) { o = o || {}; S.ses = { id: now.toString(36), k, a, g: o.g || '', n: '', t0: now, at: now, acc: 0, run: 1 }; if (o.pom) S.ses.pom = { ...o.pom, ph: 'f', n: 0, blk: 0, t1: 0 }; return S.ses; }
+function sesStart(S, k, a, now, o) { o = o || {}; S.ses = { id: Math.floor(now).toString(36), k, a, g: o.g || '', n: '', t0: now, at: now, acc: 0, run: 1 }; if (o.pom) S.ses.pom = { ...o.pom, ph: 'f', n: 0, blk: 0, t1: 0 }; return S.ses; }
 const pomLeft = s => s.pom && s.pom.ph === 'f' ? Math.max(0, s.pom.blk + s.pom.f * MIN - s.acc) : Infinity;
 const sesMs = (S, now) => { const s = S.ses; return !s ? 0 : s.acc + (s.run ? Math.max(0, Math.min(now - s.at, STRETCH[s.k], pomLeft(s))) : 0); };
 /* moves a Pomodoro on: 'rest' when a focus block is done, 'ready' when the rest is over. Works after the app has been closed, too */
@@ -295,15 +299,13 @@ function streakMark(S, k) { let got = 0; for (const m of MARKS) if (k.best >= m 
 function addLog(S, logs, d, now, rand) {
   rand = rand || Math.random; tick(S, now); roll(S, now);
   if (!d.timed) return null; // only time from the clock counts
-  const log = { id: d.id || now.toString(36) + Math.floor(rand() * 1296).toString(36), k: d.k, a: d.a, m: Math.max(1, Math.round(d.m)), f: d.f, d: d.d, t: d.t || now, n: d.n || '', x: d.x || null, amt: d.amt || 0 }; for (const k of ["g", "st", "job", "sub"]) if (d[k]) log[k] = d[k]; if (S.dev) log.v = 1; if (S.bw && d.x) log.bw = S.bw;
+  const log = { id: d.id || Math.floor(now).toString(36) + Math.floor(rand() * 1296).toString(36), k: d.k, a: d.a, m: Math.max(1, Math.round(d.m)), f: d.f, d: d.d, t: d.t || now, n: d.n || '', x: d.x || null, amt: d.amt || 0 }; for (const k of ["g", "st", "job", "sub"]) if (d[k]) log[k] = d[k]; if (S.dev) log.v = 1; if (S.bw && d.x) log.bw = S.bw;
   const before = streak(S, logs, now), parts = bonuses(S, logs, log, now), m = mods(S), inspired = rand() < m.luck, wasCold = now > S.lit;
   const old = bests(logs, null, S.bw), fresh = bests([log], null, S.bw), prs = Object.keys(fresh).filter(k => old[k] && fresh[k].t === old[k].t && fresh[k].v > old[k].v + 1e-6).map(k => ({ e: fresh[k].e, was: old[k], now: fresh[k] }));
   log.b = Math.round(baseFor(S, logs, log)); log.q = 1 + parts.reduce((s, p) => s + p[1], 0); if (inspired) log.q *= 1.5; if (prs.length) { log.q += Math.min(.2, .1 * prs.length); parts.push(['Personal best', Math.min(.2, .1 * prs.length)]); }
   log.e = Math.max(1, Math.round(log.b * log.q)); logs.push(log);
   delete S.boost.feast; delete S.boost[d.k];
-  S.lit = Math.max(S.lit, now + m.hearth * H); S.goodsAt = now;
-  helpAlong(S, log.m * MIN, now);
-  let chest = false; if (log.m >= 10) S.marks++; if (S.marks >= m.chest) { S.marks = 0; S.chests++; chest = true; }
+  S.goodsAt = now; const chest = credit(S, log, now);
   const k = streak(S, logs, now), mark = streakMark(S, k); S.today.kinds = 1; return { log, parts, inspired, prs, chest: chest || !!mark, wasCold, streak: { ...k, was: before.done ? k.n : before.n, lit: !before.done, mark } };
 }
 function editLog(S, logs, id, ch) { const l = logs.find(x => x.id === id); if (!l) return null; for (const k of ["a", "n", "x", "amt", "f", "st", "job", "sub"]) if (k in ch) l[k] = ch[k]; return l; } // the time and the day cannot be edited
@@ -337,6 +339,73 @@ const NOTICE_PAY = 25;
 /* Days and weeks only go forward, so travelling between time zones, or pretending to, never brings the same day twice. A date far ahead can only be a mistake, and is let go */
 const later = (a, b, n) => !b || a > b || b > addDays(a, n || 2);
 /* nothing that has happened can lie in the future: puts right what a wrong device clock has done */
+/* makes sense of a village that was damaged or tampered with: a broken file, a half-written save. A healthy one is left exactly as it is */
+function sound(S) {
+  const num = (v, lo, hi, d) => { v = typeof v === 'number' && isFinite(v) ? v : d; return v < lo ? lo : v > hi ? hi : v; }, int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d)), map = (o, ok, hi) => { const q = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (ok(k) && typeof o[k] === 'number' && isFinite(o[k]) && o[k] >= 0) q[k] = Math.min(o[k], hi); return q; }, list = (o, ok) => (Array.isArray(o) ? o : []).filter(x => x && typeof x === 'object' && ok(x)), has = (T, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(T, k), F = fresh(Date.now());
+  /* things this version does not know (made by a newer one on another device) are put aside, not thrown away, and come back as soon as they are known */
+  const A = S.aside && typeof S.aside === 'object' ? S.aside : {}, away = {}; for (const [k, T2] of [['b', B], ['deco', DECO]]) { const l = [...list(S[k], b => typeof b.t === 'string' && b.t.length < 25), ...list(A[k], b => typeof b.t === 'string' && b.t.length < 25)], un = l.filter(b => !has(T2, b.t)).slice(0, 60); if (un.length) away[k] = un; if (A[k]) S[k] = l.filter(b => has(T2, b.t)); }
+  for (const [k, T2] of [['tech', T], ['herd', ANIMALS], ['army', UNITS]]) { const all = { ...map(A[k], () => true, 999), ...map(S[k], () => true, 999) }, un = Object.keys(all).filter(q => q.length < 25 && !has(T2, q)).slice(0, 60); if (un.length) away[k] = Object.fromEntries(un.map(q => [q, all[q]])); if (A[k]) S[k] = all; }
+  if (Object.keys(away).length) S.aside = away; else delete S.aside;
+  S.age = int(S.age, 1, 7, 1); S.land = int(S.land, 0, 5, 0); S.pop = int(S.pop, 0, 400, 0); S.wall = int(S.wall, 0, 20, 0); S.rev = int(S.rev, 0, 1e9, 0); S.born = num(S.born, 0, 9e15, Date.now()); S.lit = num(S.lit, 0, 9e15, 0); S.goodsAt = num(S.goodsAt, 0, 9e15, Date.now()); S.name = typeof S.name === 'string' ? S.name.slice(0, 40) : '';
+  const ids = new Set(), own = b => { b.i = typeof b.i === 'number' && isFinite(b.i) && !ids.has(b.i) ? b.i : -1; if (b.i > 0) ids.add(b.i); return b; }, at = b => typeof b.x === 'number' && typeof b.y === 'number' && b.x >= 0 && b.y >= 0 && b.x < N && b.y < N; S.b = list(S.b, b => has(B, b.t) && at(b)).map(own); S.deco = list(S.deco, b => has(DECO, b.t) && at(b)).map(own);
+  if (!S.b.some(b => b.t === 'hearth')) S.b.unshift({ ...F.b[0], i: -1 }); S.next = Math.max(int(S.next, 1, 1e9, 1), 1 + Math.max(0, ...ids)); for (const b of [...S.b, ...S.deco]) { if (b.i < 0) b.i = S.next++; if (b.l !== undefined) b.l = int(b.l, 0, 10, 1); if (b.r !== null && b.r !== undefined) b.r = int(b.r, 0, 3, 0); if (b.up && !(typeof b.up.t0 === 'number' && typeof b.up.t1 === 'number' && typeof b.up.to === 'number')) { delete b.up; b.l = Math.max(1, b.l || 0); } }
+  for (const k of ['spent', 'bonus', 'gate']) { const o = S[k] && typeof S[k] === 'object' ? S[k] : {}; S[k] = { ...F[k] }; for (const c of CURS) if (c in o) S[k][c] = num(o[c], -1e12, 1e12, 0); } S.goods = { ...F.goods, ...map(S.goods, c => c in F.goods, 1e9) }; S.herd = map(S.herd, k => has(ANIMALS, k), 999); S.army = map(S.army, k => has(UNITS, k), 999); S.tech = map(S.tech, k => has(T, k), 99); S.res = list(S.res, r => has(T, r.id) && typeof r.t0 === 'number' && typeof r.t1 === 'number');
+  if (S.subs !== undefined) S.subs = list(S.subs, x => typeof x.n === 'string'); if (S.jobs !== undefined) S.jobs = list(S.jobs, x => typeof x.n === 'string' && (typeof x.i === 'string' || typeof x.i === 'number')); if (S.custom && typeof S.custom === 'object') for (const k of Object.keys(S.custom)) { if (Array.isArray(S.custom[k])) S.custom[k] = S.custom[k].filter(x => typeof x === 'string'); else delete S.custom[k]; }
+  /* where a new village has a number there has to be a number, all the way down */
+  const like = (o, f) => { for (const k in f) { if (!(k in o)) continue; if (typeof f[k] === 'number' && !(typeof o[k] === 'number' && isFinite(o[k])) && o[k] !== null) o[k] = f[k]; else if (f[k] && typeof f[k] === 'object' && !Array.isArray(f[k]) && o[k] && typeof o[k] === 'object') like(o[k], f[k]); } }; like(S, F);
+  for (const k in F) if (F[k] && typeof F[k] === 'object' && (!S[k] || typeof S[k] !== 'object' || Array.isArray(F[k]) !== Array.isArray(S[k]))) S[k] = F[k]; if (S.ses && !(has(KINDS, S.ses.k) && typeof S.ses.acc === 'number' && typeof S.ses.a === 'string')) S.ses = null; if (S.ended !== undefined) S.ended = (Array.isArray(S.ended) ? S.ended : []).filter(x => typeof x === 'string' && x.length < 40).slice(-8); return S;
+}
+/* ---------- Two copies of one village ----------
+   The same village can be open on a phone and on a computer, and both go on without the internet. When they meet they are joined here. Whatever the order, the outcome is the same:
+   every finished session of both counts, a running clock goes on, and subjects, companies and rest days are added together. Buildings cannot be added together, so the village that was
+   changed last stays; the other one is handed back, and the game puts it under Earlier versions. tools/check/devices.js plays this through thousands of times. */
+/* what makes a village: a number that changes when something is built, bought or moved, but not when time passes or the clock ticks */
+const sig = S => hash(JSON.stringify([S.name, S.age, S.land, S.wall, S.road, S.chestN, S.dev ? S.dev.t : 0, S.voy && S.voy.at ? S.voy.at.t0 : 0, S.spent, S.gate, S.herd, S.army, (S.b || []).map(b => [b.t, b.x, b.y, b.r, b.up && !b.up.fix ? b.up.to : b.l]), (S.deco || []).map(d => [d.t, d.x, d.y, d.r]), TT.map(id => ((S.tech || {})[id] || 0) + (S.res || []).filter(r => r.id === id).length)]));
+/* called at every save: notes when the village itself was changed last */
+const mark = (S, now) => { const g = sig(S); if (S.sg !== g) { S.sg = g; S.mt = Math.max(Math.floor(now), (S.mt || 0) + 1); } };
+/* is the village in X newer than the one in Y? Where the time of the last change is not known, because an older version of the game saved it, the one that was saved more often counts as newer */
+const newer = (X, Y) => { const known = S => S.mt && S.sg === sig(S), x = known(X) ? X.mt : 0, y = known(Y) ? Y.mt : 0; return x && y && x !== y ? x > y : (X.rev || 0) > (Y.rev || 0); };
+/* two lists of sessions: each one once, and the later change of it */
+const mergeLogs = (a, b) => { const m = new Map(a.map(l => [l.id, l])); let changed = false; for (const l of b) { const o = m.get(l.id); if (!o || (l.u || 0) > (o.u || 0)) { m.set(l.id, l); changed = true; } } return { list: [...m.values()].sort((x, y) => x.t - y.t), changed }; };
+/* Which clock goes on? The one on this device if it has one, or else the other. A clock that was finished or dropped anywhere does not come back. Changes S, the copy that stays */
+function joinClocks(S, mine, theirs, logs) {
+  const ended = [...new Set([...(mine.ended || []), ...(theirs.ended || [])])].slice(-8), over = s => !s || ended.includes(s.id) || logs.some(l => l.id === 's' + s.id), a = mine.ses, b = theirs.ses; if (ended.length) S.ended = ended;
+  return S.ses = over(a) ? over(b) ? null : b : over(b) || a.id !== b.id ? a : (b.at || 0) > (a.at || 0) ? b : a;
+}
+/* what a finished session does for a village apart from its pay: the fire, the builders, the chests. True if a chest is full */
+function credit(S, l, now) { const m = mods(S); S.lit = Math.max(S.lit, Math.min(now, l.t) + m.hearth * H); helpAlong(S, l.m * MIN, now); if (l.m >= 10) S.marks++; if (S.marks < m.chest) return false; S.marks = 0; S.chests++; return true; }
+/* mine and theirs: {S, logs}. base: when the village was changed last in the copy both started from, if that is known.
+   Gives S and logs to go on with; moved: this device has something new to show; tell: the other side lacks something; lost: a village that was changed as well, and had to give way */
+function join(mine, theirs, now, base) {
+  const A = mine.S, R = theirs.S, on = S => !!(S.flags && S.flags.started), both = on(A) && on(R), ahead = (A.rev || 0) > (R.rev || 0) || (A.mt || 0) !== (R.mt || 0), clockA = A.ses, clockR = R.ses;
+  const m = mergeLogs(mine.logs, theirs.logs), logs = m.list, lacks = mergeLogs(theirs.logs, mine.logs).changed, take = !on(A) || (on(R) && newer(R, A)), S = take ? R : A, L = take ? A : R; let extra = false;
+  const lost = both && base !== undefined && base !== null && A.mt !== base && R.mt !== base && A.mt !== R.mt && A.sg !== R.sg ? JSON.parse(JSON.stringify(L)) : null;
+  if (on(A)) joinClocks(S, A, R, logs);
+  if (both) S.rev = Math.max(A.rev || 0, R.rev || 0);
+  if (both && !A.dev === !R.dev) { /* nothing from Dev Mode gets into a real village */
+    S.lit = Math.max(S.lit, L.lit); S.tips = { ...L.tips, ...S.tips }; S.story = { ...L.story, ...S.story }; S.tut = Math.max(S.tut || 0, L.tut || 0); S.bw = S.bw || L.bw || 0; if (L.raid && S.raid && (L.raid.n || 0) > (S.raid.n || 0)) S.raid = L.raid; for (const k of ['offered', 'toured', 'v37', 'v38', 'v39']) if (L.flags[k]) S.flags[k] = S.flags[k] || L.flags[k];
+    for (const k in L.rest) if (!S.rest[k]) { S.rest[k] = 1; S.bonus.brawn += 10; extra = true; }
+    for (const [k, id] of [['subs', 'n'], ['jobs', 'i']]) for (const x of L[k] || []) if (!(S[k] || []).some(y => y[id] === x[id])) { S[k] = [...(S[k] || []), x]; extra = true; }
+    for (const k in L.custom) for (const x of L.custom[k] || []) if (!(S.custom[k] || []).includes(x)) { S.custom[k] = [...(S.custom[k] || []), x]; extra = true; }
+  }
+  if (both) {
+    /* the village that stays has not seen some of the sessions: they feed its fire, hurry its builders and fill its chest, as they did in the other one */
+    const had = new Set((take ? theirs : mine).logs.map(l => l.id)), news = logs.filter(l => !had.has(l.id) && !l.del && !l.v); for (const l of news) credit(S, l, now); if (news.length) streakMark(S, streak(S, logs, now));
+  }
+  const clock = !S.ses !== !clockR || !!(S.ses && clockR && S.ses.id === clockR.id && S.ses !== clockR);
+  return { S, logs, lost, moved: take || m.changed || S.ses !== clockA, tell: lacks || extra || clock || (!take && (!on(R) || ahead)) };
+}
+/* the clock is stopped without counting */
+const dropClock = S => { if (S.ses) S.ended = [...(S.ended || []), S.ses.id].slice(-8); S.ses = null; };
+/* One entry of the journal. A session is what somebody really did, so the rule is: mend it if it can be mended, and drop it only if it is not a session at all */
+function soundLog(l) {
+  if (!l || typeof l !== 'object' || !Object.prototype.hasOwnProperty.call(KINDS, l.k) || typeof l.d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(l.d) || !(isFinite(l.m) && l.m !== null && l.m !== '')) return null;
+  for (const k of ['m', 't', 'b', 'q', 'e', 'u', 'f', 'amt', 'bw']) if (l[k] !== undefined && l[k] !== null && typeof l[k] !== 'number') l[k] = isFinite(l[k]) && typeof l[k] !== 'object' ? +l[k] : 0;
+  for (const k of ['a', 'n', 'g']) if (l[k] !== undefined && l[k] !== null && typeof l[k] !== 'string') l[k] = ''; for (const k of ['del', 'v']) if (l[k] && typeof l[k] !== 'number' && typeof l[k] !== 'boolean') l[k] = 1;
+  if (typeof l.t !== 'number') l.t = Date.parse(l.d + 'T12:00'); if (typeof l.a !== 'string') l.a = '';
+  if (typeof l.id !== 'string' || !l.id || l.id.length > 80 || /[<>"'&\s]/.test(l.id)) l.id = 'x' + hash(l.d + l.k + l.t + l.m + l.a).toString(36); return l;
+}
+const soundLogs = l => (Array.isArray(l) ? l : []).map(soundLog).filter(Boolean);
 function heal(S, now) {
   const back = (o, a, b) => { if (o && o[a] > now + 6e4) { const d = o[a] - now; o[a] = now; if (b) o[b] -= d; } }; back(S, 'goodsAt'); back(S.ses, 'at'); if (S.ses) back(S.ses, 't0'); for (const b of S.b) back(b.up, 't0', 't1'); if (S.res.length && S.res[0].t0 > now + 6e4) { const d = S.res[0].t0 - now; for (const r of S.res) { r.t0 -= d; r.t1 -= d; } } if (S.voy && S.voy.at) back(S.voy.at, 't0', 't1');
   const day = dayKey(now); if (S.raid.day && S.raid.day > addDays(day, 2)) S.raid.day = addDays(day, -1); if (S.voy && S.voy.day && S.voy.day > addDays(day, 2)) S.voy.day = ''; for (const k in S.rest) if (k > addDays(day, 2)) delete S.rest[k]; if (!root.DEEDHOLM_KEY) S.lit = Math.min(S.lit, now + 8 * DAY);
@@ -469,5 +538,5 @@ function remaining(S) {
 const TOTAL = (() => { const r = remaining(fresh(0)); return CURS.reduce((s, k) => s + r[k], 0); })();
 const progress = S => { const r = remaining(S); return 1 - CURS.reduce((s, k) => s + r[k], 0) / TOTAL; };
 
-root.G = { NO_ROAD, ROAD_COST, inSquare, roadOn, withRoad, roadList, goodRoad, roadPrice, canRoad, joins, joined, idle, cutOff, layRoad, liftRoad, wayTo, autoRoads, mendRoads, steps, heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
+root.G = { sig, mark, newer, mergeLogs, join, joinClocks, dropClock, nameKey, sound, soundLog, soundLogs, NO_ROAD, ROAD_COST, inSquare, roadOn, withRoad, roadList, goodRoad, roadPrice, canRoad, joins, joined, idle, cutOff, layRoad, liftRoad, wayTo, autoRoads, mendRoads, steps, heal, rateOf, GOAL, H, DAY, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, DECO, T, TT, N, STREAM, WEEKLY, DAY_FULL, tired, tile, near, ringOf, cap, levelAge, cost, REF, popMax, homeRoom, dayKey, fromKey, weekKey, addDays, rng, hash, fresh, mods, tilesOf, occupancy, neighbours, liked, workers, popCap, herdCap, herdSize, rates, caps, tick, live, paid, UNITS, MIN, STRETCH, SES_MIN, sesStart, sesMs, sesLeft, sesBeat, sesTick, pomGo, EXER, typeOf, norm, score, unitOf, BIG, bigThree, payMonth, portOf, fleet, sailTime, sailCost, rivals, rivalState, setSail, landing, buildTime, techTime, crews, busy, takeDone, left, rushCost, rushTechCost, rush, rushTech, inRes, fixCost, repair, barracksRoom, armySize, wallMax, wallPow, defence, DEFREF, raidPower, raidAt, raidInfo, isBoss, fightRaid, hire, buildWall, balance, wallet, canPay, lacking, weekStats, rhythm, streak, streakMark, MARKS, JARS, baseFor, bonuses, bests, oneRM, addLog, editLog, restDay, NOTICES, NOTE, NOTICE_PAY, WEEK_PAY, FEST_PAY, roll, dayInfo, noticeDone, noticeCur, claimNotice, swapNotice, claimWeek, claimFestival, owned, unlocked, canPlace, spotFor, raise, improve, move, buyDeco, removeDeco, settle, buyAnimal, clearLand, techRank, techFull, techOpen, startTech, refund, gateInfo, advance, feast, barterRate, barter, openChest, visitChoice, applyFx, remaining, progress, TOTAL, lvMul };
 })(typeof window !== 'undefined' ? window : globalThis);

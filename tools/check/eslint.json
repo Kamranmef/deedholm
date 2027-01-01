@@ -1,0 +1,2 @@
+{ "root": true, "parserOptions": { "ecmaVersion": 2022 }, "env": { "browser": true },
+  "rules": { "no-dupe-keys": 2, "no-redeclare": 2, "no-func-assign": 2, "no-dupe-else-if": 2, "no-self-assign": 2, "no-unreachable": 2, "no-const-assign": 2, "no-eval": 2, "no-implied-eval": 2, "no-new-func": 2, "no-unsafe-negation": 2, "valid-typeof": 2, "no-loss-of-precision": 2 } }

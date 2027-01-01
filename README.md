@@ -52,7 +52,7 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **The village has a sound.** From high up it is a soft murmur. Zoom in and you hear what is there: the fire, waves on the shore, hammers landing on a building site, birds, animals, people talking. Settings has a slider for it, and it stops while your clock runs.
 - **Wind** rolls across the island in gusts: grass bends, boughs bounce, tent cloth ripples, leaves blow past.
 - **Nobody walks through anything.** Everything that stands in the village is on one map of solid ground, doors open and close, and hands are placed on what they hold.
-- **Pacing:** an hour pays the same in every village. About 38 useful hours a week finishes the game in roughly 95 weeks; twice that takes about 54.
+- **Pacing:** an hour pays the same in every village. About 38 useful hours a week finishes the game in roughly 97 weeks; twice that takes about 57.
 
 ![Gorm, chief of the Brambles](docs/raiders.svg)
 
@@ -65,7 +65,7 @@ On the live site, press the cup at the top to make an account. You can also play
 - **Safety.** A word filter covers swear words, also disguised ones, and never sends slurs. Whoever runs the game has a page with the reports, and can warn, shut the chat or suspend for any number of days, give a village a plain name, or close an account. Players are told why and can appeal; the ladder is in the [terms](https://kamranmef.github.io/deedholm/terms.html).
 - **Friends.** Find a village by its name and ask. Friends see each other's streaks, visit, and send each other lines. Anybody can be blocked or reported. Only friends can write to each other, and typing is for adults only (and off on the live site).
 - **Phone first.** The village and the journal live on the player's device. The account holds one small compressed copy, sent after each session.
-- **Who may do what** is decided by [server/firestore.rules](server/firestore.rules). `node tools/rules/test.js` checks it: 210 things a player may or may not do.
+- **Who may do what** is decided by [server/firestore.rules](server/firestore.rules). `node tools/rules/test.js` checks it: more than 250 things a player may or may not do. GitHub runs all tests after every change, and a second set of these with Google's own emulator.
 - [Privacy](https://kamranmef.github.io/deedholm/privacy.html) and [terms](https://kamranmef.github.io/deedholm/terms.html).
 
 ## Put it on your phone
@@ -75,6 +75,8 @@ Open the site. In Chrome on Android choose Install app or Add to Home screen fro
 To host your own copy, push this folder to a GitHub repository, open Settings, Pages, and deploy the `main` branch from the root folder. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
 
 ## Code
+
+[HOW-IT-WORKS.md](HOW-IT-WORKS.md) explains the ideas behind it: two devices at once, interrupted saves, old villages, cheating, and what the game cannot do.
 
 | File | Job |
 | --- | --- |
@@ -102,12 +104,14 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
-| `js/store.js`, `js/cloud.js` | Saving on the device and the copy in the account; server-timed sessions, rankings, friends |
+| `js/boot.js` | Starts the game, and offers earlier versions if the saved village is broken |
+| `js/store.js`, `js/cloud.js` | Saving on the device, earlier versions, and the copy in the account; server-timed sessions, rankings, friends |
 | `js/dev.js` | Dev Mode: tools for testers, opened in Settings with a code. Only fetched while it is on |
 | `js/pals.js` | The friends page, messages, blocking and reporting |
 | `js/words.js`, `js/mod.js` | The word filter; what players are told about decisions, and the page for whoever looks after the game |
 | `server/firestore.rules` | What each player may read and write |
-| `tools/rules/` | A small engine that runs the rules file in Node, and its tests |
+| `tools/rules/` | A small engine that runs the rules file in Node, and its tests; `official.mjs` tests it with Google's emulator |
+| `tools/check/` | Opens villages of older versions and thousands of damaged ones, and plays random histories of three devices |
 | `js/content.js`, `js/extra.js` | Names, villager lines, visitors, keepsakes, the witch's letters |
 | `tools/art/` | The Blender scripts that sculpt everything in `models/` (`pip install bpy numpy`, then for example `python3 folk.py` in that folder) |
 | `tools/sound/` | The script that cuts and packs the recordings |

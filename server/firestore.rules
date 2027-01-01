@@ -9,6 +9,18 @@ service cloud.firestore {
     function stretch(k) { return {'workout': 10800000, 'study': 7200000, 'project': 7200000, 'work': 18000000}[k]; }
     function rate(k) { return {'workout': 20, 'study': 12, 'project': 12, 'work': 6}[k]; }
 
+    // Typed messages between friends. While this says false nobody can send one, whatever their copy of the game looks like: only ready-made lines get through.
+    // It has to say the same as DEEDHOLM_CHAT in js/config.js. Read "Before you switch typing on" in SETUP-ACCOUNTS.md first.
+    function typing() { return false; }
+
+    // Two names that look the same are the same name: capitals, spaces and dashes do not count, and neither do letters of another alphabet that are drawn alike. js/rules.js has the same list (nameKey).
+    function keyOf(n) {
+      return n.lower().replace('[ _-]', '').replace('[\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]', '')
+        .replace('[\\x{0430}\\x{03B1}\\x{0622}\\x{0623}\\x{0625}\\x{0627}\\x{0671}]', 'a').replace('\\x{0432}', 'b').replace('\\x{0441}', 'c').replace('[\\x{0435}\\x{0451}]', 'e').replace('[\\x{043D}\\x{04BB}\\x{0629}\\x{0647}\\x{06C0}\\x{06C1}\\x{06D5}]', 'h')
+        .replace('[\\x{0131}\\x{0456}\\x{0457}\\x{03B9}]', 'i').replace('\\x{0458}', 'j').replace('[\\x{043A}\\x{03BA}\\x{0643}\\x{06A9}]', 'k').replace('\\x{043C}', 'm').replace('[\\x{043E}\\x{03BF}]', 'o').replace('[\\x{0440}\\x{03C1}]', 'p').replace('\\x{0455}', 's')
+        .replace('[\\x{0442}\\x{03C4}]', 't').replace('\\x{03C5}', 'u').replace('\\x{03BD}', 'v').replace('[\\x{0624}\\x{0648}]', 'w').replace('[\\x{0445}\\x{03C7}]', 'x').replace('[\\x{0443}\\x{0626}\\x{0649}\\x{064A}\\x{06CC}]', 'y');
+    }
+
     // Whoever looks after the game. Made by hand in the Firebase console: collection staff, one empty document whose id is that player's id. Nobody can add themselves from the game.
     function staff() { return request.auth != null && exists(/databases/$(database)/documents/staff/$(request.auth.uid)); }
     match /staff/{uid} { allow get: if mine(uid); }
@@ -30,32 +42,28 @@ service cloud.firestore {
     // The backup: village and journal squeezed into one small document, private to its owner. One per player, so nobody can fill the store.
     match /packs/{uid} {
       function pack(d) {
-        return d.keys().hasOnly(['rev', 'dev', 'v', 'z', 'at']) && d.rev is int && d.dev is string && d.dev.size() < 40 && d.v == 1
+        return d.keys().hasOnly(['rev', 'dev', 'v', 'z', 'at']) && d.rev is int && d.dev is string && d.dev.size() < 40 && d.v is int && d.v >= 1 && d.v < 100
           && d.z is bytes && d.z.size() < 900000 && d.at == request.time;
       }
       allow read: if mine(uid);
       allow delete: if mine(uid) || staff();
       allow create: if mine(uid) && pack(request.resource.data) && welcome(uid);
-      allow update: if mine(uid) && pack(request.resource.data);
+      // v counts the ways of writing a village down. An old copy of the game, open in some forgotten tab, cannot write over what a newer one has saved.
+      allow update: if mine(uid) && pack(request.resource.data) && request.resource.data.v >= resource.data.v;
     }
 
-    // How versions up to 3.6 kept the village. The game moves it into packs and deletes it here.
+    // How versions up to 3.6 kept the village. The game moves it into packs and deletes it here. Nothing new can be stored: it would be room for somebody to fill the database.
     match /saves/{uid} {
       allow read, delete: if mine(uid);
-      allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['rev', 'data', 'at'])
-        && request.resource.data.rev is int && request.resource.data.data is string && request.resource.data.data.size() < 300000;
-      match /logs/{month} {
-        allow read, delete: if mine(uid);
-        allow create, update: if mine(uid) && month.matches('^(2026-1[0-2]|2027-(0[1-9]|1[0-2]))$') && request.resource.data.keys().hasOnly(['data'])
-          && request.resource.data.data is string && request.resource.data.data.size() < 300000;
-      }
+      match /logs/{month} { allow read, delete: if mine(uid); }
     }
 
     // The age group a player gave, and the terms they agreed to. Nobody else can read it. It decides who may type messages.
     match /people/{uid} {
       function person(d) { return d.keys().hasOnly(['age', 'terms', 'at']) && d.age in ['teen', 'adult'] && d.terms is int; }
       allow get: if mine(uid);
-      allow delete: if mine(uid) || staff();
+      // Only together with the village: otherwise a teen could delete this and come back as an adult the same minute.
+      allow delete: if (mine(uid) && !existsAfter(/databases/$(database)/documents/ranks/$(uid))) || staff();
       allow create: if mine(uid) && person(request.resource.data) && request.resource.data.at == request.time;
       allow update: if mine(uid) && person(request.resource.data)
         && ((request.resource.data.age == resource.data.age && request.resource.data.at == resource.data.at)
@@ -66,7 +74,8 @@ service cloud.firestore {
     match /blocks/{uid} {
       allow get: if mine(uid);
       allow delete: if mine(uid) || staff();
-      allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['l']) && request.resource.data.l is map && request.resource.data.l.size() <= 200;
+      allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['l']) && request.resource.data.l is map && request.resource.data.l.size() <= 200
+        && request.resource.data.l.keys().join('').size() <= 12000 && request.resource.data.l.values().join('').size() <= 8000;
     }
     function blocked(by, who) { return exists(/databases/$(database)/documents/blocks/$(by)) && who in get(/databases/$(database)/documents/blocks/$(by)).data.l; }
 
@@ -83,11 +92,11 @@ service cloud.firestore {
           && me() in d.u && d.by == me() && d.ok == false && d.w == false && d.m == [] && d.rd == {} && d.n.keys().hasOnly([me()]) && d.n[me()] == myName() && d.at == request.time
           && exists(/databases/$(database)/documents/people/$(me())) && exists(/databases/$(database)/documents/ranks/$(other(d))) && !blocked(other(d), me());
       }
-      // w says whether the two may type to each other: only if both said they are 18 or over.
+      // w says whether the two may type to each other: only where typing is on at all, and if both said they are 18 or over.
       function accepting(o, d) {
         return o.ok == false && d.ok == true && o.by != me() && changed().hasOnly(['ok', 'w', 'n', 'at']) && d.at == request.time
           && d.n.diff(o.n).affectedKeys().hasOnly([me()]) && d.n[me()] == myName() && d.w is bool
-          && exists(/databases/$(database)/documents/people/$(me())) && (d.w == false || adults(d));
+          && exists(/databases/$(database)/documents/people/$(me())) && (d.w == false || (typing() && adults(d)));
       }
       // A message goes on the end, in the sender's own name and at the right time. Nothing said before can be changed.
       function saying(o, d) {
@@ -97,11 +106,11 @@ service cloud.firestore {
           && ((n < 40 && d.m == o.m.concat([x])) || (n >= 40 && d.m == o.m[1:n].concat([x])))
           && x.f == me() && x.t is int && x.t > now() - 120000 && x.t < now() + 120000 && (n == 0 || o.m[n - 1].f != me() || x.t - o.m[n - 1].t > 600)
           && ((x.keys().hasOnly(['f', 't', 'p']) && x.p is int && x.p >= 0 && x.p < 60)
-            || (o.w == true && x.keys().hasOnly(['f', 't', 'w']) && x.w is string && x.w.matches('^[^\\n\\r]{1,200}$') && !x.w.lower().matches('.*(https?:|www[.]).*')));
+            || (typing() && o.w == true && x.keys().hasOnly(['f', 't', 'w']) && x.w is string && x.w.matches('^[^\\n\\r]{1,200}$') && !x.w.lower().matches('.*(https?:|www[.]).*')));
       }
       function reading(o, d) { return o.ok == true && changed().hasOnly(['rd']) && d.rd.diff(o.rd).affectedKeys().hasOnly([me()]) && d.rd[me()] is int && d.rd[me()] < now() + 120000; }
       function renaming(o, d) { return changed().hasOnly(['n']) && d.n.diff(o.n).affectedKeys().hasOnly([me()]) && d.n[me()] == myName(); }
-      function grownUp(o, d) { return o.ok == true && o.w == false && changed().hasOnly(['w']) && d.w == true && adults(d); }
+      function grownUp(o, d) { return typing() && o.ok == true && o.w == false && changed().hasOnly(['w']) && d.w == true && adults(d); }
       allow read, delete: if request.auth != null && (me() in resource.data.u || staff());
       allow create: if request.auth != null && asking(request.resource.data) && mayTalk(me());
       allow update: if request.auth != null && me() in resource.data.u
@@ -109,16 +118,19 @@ service cloud.firestore {
           || renaming(resource.data, request.resource.data) || grownUp(resource.data, request.resource.data));
     }
 
-    // Reports go to whoever runs the game: staff read them in the game, or in the Firebase console. Players can send them but never read them. One a day about the same player.
-    // 'words' is sent by the game itself when somebody keeps using words the filter stops: then the player reports themselves, without choosing to.
+    // Reports go to whoever runs the game: staff read them in the game, or in the Firebase console. Players can send them but never read them. At most five a day from each player.
+    // 'words' is sent by the game itself when somebody keeps using words the filter stops: then the player reports themselves, without choosing to. Once a day.
     match /reports/{id} {
+      function slot(d) {
+        let p = d.by + '_' + string(d.day) + '_';
+        return d.why == 'words' ? d.about == d.by && id == p + 'words' : id in [p + '0', p + '1', p + '2', p + '3', p + '4'];
+      }
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['by', 'about', 'name', 'why', 'note', 'm', 'day', 'at', 'open'])
         && request.resource.data.get('open', true) == true
-        && request.resource.data.by == request.auth.uid && request.resource.data.about is string && request.resource.data.about.size() < 60
-        && request.resource.data.day == int(now() / 86400000) && id == request.auth.uid + '_' + request.resource.data.about + '_' + string(request.resource.data.day)
+        && request.resource.data.by == request.auth.uid && request.resource.data.about is string && request.resource.data.about.size() < 60 && exists(/databases/$(database)/documents/ranks/$(request.resource.data.about))
+        && request.resource.data.day == int(now() / 86400000) && slot(request.resource.data)
         && request.resource.data.name is string && request.resource.data.name.size() <= 20 && request.resource.data.why in ['unkind', 'unsafe', 'name', 'cheat', 'other', 'words']
-        && (request.resource.data.why != 'words' || request.resource.data.about == request.auth.uid)
-        && request.resource.data.note is string && request.resource.data.note.size() <= 300 && request.resource.data.m is list && request.resource.data.m.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300 && request.resource.data.m is string && request.resource.data.m.size() < 12000
         && request.resource.data.at == request.time;
       allow read, update, delete: if staff();
     }
@@ -154,7 +166,7 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid != uid && request.resource.data.keys().hasOnly(['from', 'name', 'win', 'day', 'at'])
         && request.resource.data.from == request.auth.uid && request.resource.data.day == int(now() / 86400000) && id == request.auth.uid + '_' + string(request.resource.data.day)
         && request.resource.data.win is bool && request.resource.data.at == request.time && exists(/databases/$(database)/documents/ranks/$(uid)) && !blocked(uid, request.auth.uid)
-        && request.resource.data.name == get(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.name;
+        && request.resource.data.name == get(/databases/$(database)/documents/ranks/$(request.auth.uid)).data.name && mayTalk(request.auth.uid);
       allow create: if staff() && request.resource.data.keys().hasOnly(['mod', 'what', 'why', 'say', 'until', 'name', 'day', 'at']) && request.resource.data.mod == true && request.resource.data.at == request.time;
     }
 
@@ -162,9 +174,16 @@ service cloud.firestore {
     match /ranks/{uid} {
       function today() { return int(now() / 86400000); }
       function week() { return int((today() + 3) / 7); }
+      // Letters, numbers, spaces and dashes, and the small signs that some alphabets put on letters: not on Latin, Greek or Cyrillic ones, which have letters of their own for that, and never more than three in a row.
+      function goodName(n) {
+        return n.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M} _-]{1,18}[\\p{L}\\p{N}\\p{M}]$') && !n.matches('.*\\p{M}{4}.*') && !n.matches('.*[\\p{Latin}\\p{Greek}\\p{Cyrillic}]\\p{M}.*');
+      }
+      // The key belongs to the name. lower() only knows A to Z, so capitals of other alphabets are not allowed: the game makes them small. Names from before the list of look-alikes keep the key they have.
+      function keyed(d) { return d.key == keyOf(d.name) && d.name.replace('[A-Z]', '').matches('[^\\p{Lu}\\p{Lt}]*'); }
+      function sameName(o, d) { return d.name == o.name && d.key == o.key; }
       function face(d) {
         return d.keys().hasOnly(['name', 'key', 'age', 'prog', 'snap', 'hide', 'total', 'day', 'dk', 'week', 'wk', 'wkey', 'ses', 'early', 'bench', 'squat', 'dead', 'streak', 'sd', 'at', 'lock'])
-          && d.name is string && d.name.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{1,18}[\\p{L}\\p{N}]$') && d.key == d.name.lower().replace('[ _-]', '')
+          && d.name is string && goodName(d.name)
           && getAfter(/databases/$(database)/documents/names/$(d.key)).data.uid == uid
           && d.age is int && d.age >= 1 && d.age <= 7 && d.prog is int && d.prog >= 0 && d.prog <= 1000 && d.snap is string && d.snap.size() < 16000
           && d.bench is int && d.bench >= 0 && d.bench <= 360 && d.squat is int && d.squat >= 0 && d.squat <= 500 && d.dead is int && d.dead >= 0 && d.dead <= 520
@@ -193,12 +212,16 @@ service cloud.firestore {
       }
       // lock: hidden by staff until that moment. The player cannot take it off, or show themselves before it ends.
       function keepsLock(o, d) { return d.get('lock', 0) == o.get('lock', 0) && (o.get('lock', 0) < now() || d.hide == true); }
-      allow read: if request.auth != null;
-      allow create: if mine(uid) && face(request.resource.data) && zero(request.resource.data) && !('lock' in request.resource.data) && welcome(uid);
+      // One village at a time, by its id. Only staff can go through the whole list: otherwise somebody could find players who chose to be hidden.
+      // While staff have suspended somebody, nobody else can look them up: that is between the two.
+      allow get: if request.auth != null && (resource == null || mine(uid) || resource.data.get('lock', 0) < now() || staff());
+      allow list: if staff();
+      allow create: if mine(uid) && face(request.resource.data) && zero(request.resource.data) && keyed(request.resource.data) && !('lock' in request.resource.data) && welcome(uid);
       allow update: if staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'key', 'hide', 'snap', 'lock', 'bench', 'squat', 'dead', 'at']);
-      allow update: if mine(uid) && face(request.resource.data) && keepsLock(resource.data, request.resource.data) && oldNameFreed(resource.data, request.resource.data)
+      allow update: if mine(uid) && face(request.resource.data) && (sameName(resource.data, request.resource.data) || keyed(request.resource.data)) && keepsLock(resource.data, request.resource.data) && oldNameFreed(resource.data, request.resource.data)
         && (same(resource.data, request.resource.data) || earned(resource.data, request.resource.data) || before(resource.data, request.resource.data));
-      allow delete: if mine(uid) || staff();
+      // The name goes with it: otherwise one player could take name after name and keep them all.
+      allow delete: if (mine(uid) && !existsAfter(/databases/$(database)/documents/names/$(resource.data.key))) || staff();
     }
 
     // The rankings in one document, so that looking at them costs one read instead of sixty. Each player can write one line, and only if it says the same as their own entry in ranks.

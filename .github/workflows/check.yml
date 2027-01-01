@@ -1,0 +1,36 @@
+name: Checks
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Every script can be read
+        run: for f in js/*.js sw.js tools/*.js tools/*/*.js; do node --check "$f" || exit 1; done
+      - name: Mistakes that can be seen without running it
+        run: npx --yes eslint@8 --no-eslintrc -c tools/check/eslint.json js tools/check/*.js tools/rules/*.js
+      - name: Old villages still open, damaged ones too
+        run: node tools/check/saves.js
+      - name: A phone, a computer and a tablet with the same village
+        run: node tools/check/devices.js
+      - name: Everything that can be built fits on the island
+        run: node tools/simulate.js fit
+      - name: What players may and may not do
+        run: node tools/rules/test.js
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 25 }
+      - name: The same, checked by Google's own emulator
+        working-directory: tools/rules
+        run: |
+          cp ../../server/firestore.rules .
+          npm install --no-save --no-audit --no-fund firebase@13 @firebase/rules-unit-testing@6 firebase-tools@16
+          npx firebase emulators:exec --only firestore --project demo-deedholm "node official.mjs"

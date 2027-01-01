@@ -2,6 +2,8 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<!-- only code from these places may run: anything that somebody manages to sneak into a name or a file stays plain text -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Deedholm</title>
 <meta name="claude:search" content="Deedholm is a village-building game that doubles as a habit and workout tracker. A person starts a clock for workouts, study, side projects and paid work; each earns its own currency, which raises buildings, fits them out, researches a tech tree, hires defenders and welcomes settlers through seven ages. It shows a bright low-poly 3D island with day and night, seasons, villagers and evening raids by a witch's barbarians. Also known as a gamified fitness tracker, productivity game, city builder or idle village game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -137,6 +139,6 @@
 <script src="js/voyage.js"></script>
 <script src="js/mod.js"></script>
 <script src="js/pals.js"></script>
-<script>UI.boot();</script>
+<script src="js/boot.js"></script>
 </body>
 </html>
