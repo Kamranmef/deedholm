@@ -1,0 +1,189 @@
+{
+ "about": "What one file hands to another to be shown, and what the marking tool could not decide by itself. See the top of tools/lang/mark.js. The rooms' pictures (rooms.js) are left in English for now.",
+ "skip": [
+  "dev.js"
+ ],
+ "tables": {
+  "data.js": [
+   "*"
+  ],
+  "content.js": [
+   "*"
+  ],
+  "music.js": [
+   "T"
+  ],
+  "birds.js": [
+   "call"
+  ],
+  "rooms.js": [
+   "WORDS",
+   "LINES",
+   "ART",
+   "ST",
+   "THEME",
+   "DECO"
+  ],
+  "rules.js": [
+   "EXER",
+   "BIG",
+   "RIVALS"
+  ],
+  "panels.js": [
+   "CARDIO"
+  ]
+ },
+ "shows": {
+  "toast": [
+   0,
+   2
+  ],
+  "modal": [
+   0
+  ],
+  "pay": [
+   0
+  ],
+  "notify": [
+   0,
+   1
+  ],
+  "look": [
+   2
+  ]
+ },
+ "gives": {
+  "birds.js": [
+   "hello"
+  ],
+  "pets.js": [
+   "hello"
+  ],
+  "cloud.js": [
+   "say"
+  ],
+  "play.js": [
+   "burdock"
+  ],
+  "rooms.js": [
+   "name"
+  ],
+  "ui.js": [
+   "effect"
+  ],
+  "rules.js": [
+   "bonuses"
+  ]
+ },
+ "fields": {
+  "*": [
+   "last"
+  ],
+  "cast.js": [
+   "name"
+  ],
+  "world.js": [
+   "name"
+  ],
+  "birds.js": [
+   "name"
+  ],
+  "pets.js": [
+   "name"
+  ],
+  "play.js": [
+   "names"
+  ],
+  "voyage.js": [
+   "names"
+  ],
+  "rules.js": [
+   "err",
+   "parts"
+  ]
+ },
+ "parts": {
+  "music.js": {
+   "LIST": [
+    "*.1",
+    "*.2"
+   ]
+  },
+  "book.js": {
+   "SECT": [
+    "*.1",
+    "*.2"
+   ]
+  },
+  "ui.js": {
+   "rows": [
+    "0.*"
+   ]
+  },
+  "journal.js": {
+   "rows": [
+    "0.*"
+   ]
+  },
+  "rules.js": {
+   "NOTICES": [
+    "*.t"
+   ]
+  }
+ },
+ "yes": {
+  "journal.js": [
+   "Fixed",
+   "Total"
+  ],
+  "cloud.js": [
+   "A village that has gone"
+  ],
+  "rules.js": [
+   "No company set"
+  ]
+ },
+ "no": {
+  "cloud.js": [
+   "Village ",
+   "A village"
+  ],
+  "pets.js": [
+   "baby rabbit"
+  ],
+  "rules.js": [
+   "pull ups",
+   "chin ups",
+   "push ups",
+   "press ups",
+   "sit ups",
+   "Should be easy",
+   "An even match",
+   "They are stronger"
+  ],
+  "rooms.js": [
+   "fire stays lit",
+   "doors open",
+   "hands hold mug",
+   "trees sway",
+   "sheep behave",
+   "badger reads",
+   "clock ticks",
+   "raid is won",
+   "\"Segoe Print\", \"Bradley Hand\", \"Comic Sans MS\", Figtree",
+   "Georgia, \"Times New Roman\"",
+   "Orders",
+   "Wood",
+   "Stone",
+   "Grain",
+   "Cloth",
+   "Ale",
+   "Iron",
+   "Honey",
+   "Total"
+  ],
+  "journal.js": [
+   "AED "
+  ]
+ }
+}
