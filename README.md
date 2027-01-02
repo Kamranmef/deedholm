@@ -115,6 +115,7 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
 | `js/plan.js` | The plan, starting again, milestones and postcards |
 | `js/keys.js` | Keyboard and screen reader use: the keys, a button for every building, the gold frame |
+| `js/care.js` | When something outside the game goes wrong: a 3D picture that is lost, an error that repeats, a new version taken quietly |
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
 | `js/boot.js` | Starts the game, and offers earlier versions if the saved village is broken |

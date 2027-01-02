@@ -80,6 +80,16 @@ Most of the 1.7 MB is the people, the animals and the library that draws in 3D. 
 
 `js/keys.js` holds all of it. The village is a drawing, so every building also gets a real button inside the `canvas` element, where screen readers and the Tab key find it. The buttons are one stop for the Tab key, and the arrow keys move between them by where the buildings are on the screen. A key never does anything by itself: it ends in the same call as a tap, so the rules cannot differ.
 
+## When something outside the game goes wrong
+
+`js/care.js` holds it. A phone may take the 3D picture away from a page that has waited in the background. three.js asks for it back, and normally the village is drawn again within a second. If the picture has not come back after four seconds of the player looking at it, a note says so and offers to load the game again. Loading again is always safe, because the village and a running clock are saved all the time. The same note appears, once, when the same error comes back twelve times in half a minute, which means something is stuck. A single error is left alone.
+
+A new version is announced by `js/play.js` to a player who is looking. `js/care.js` takes it without asking at the first moment when the page is hidden and only the plain village is showing: never over a running clock, an open page, a window, a story or a visit.
+
+A note from the game, such as a rest that is over, is shown through the worker in `sw.js` when the page is in the background. The worker also answers a tap on it: the game comes to the front, or opens if it was closed.
+
+The game also asks the browser to keep the village when the device runs short of room. Chrome decides that by itself, Safari grants it to games on the Home Screen, and Firefox would ask the player with a window of its own, so it is not asked there.
+
 ## Slow phones
 
 The game watches its own speed. When pictures come too slowly it mows the lawn thinner, refreshes some things less often and halves the frame rate, and later tries again. The characters who talk do the same: fewer hairs first, then a smaller picture, then fewer pictures a second. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
@@ -91,6 +101,8 @@ The ranking is one shared list, read once and kept for a few minutes. It has roo
 ## Not done yet
 
 - The keys were tried in a browser driven by a script, not by somebody who uses a screen reader every day. Villagers and animals cannot be reached with the keyboard yet.
+- Taking the 3D picture away was imitated with the browser's own test switch. What a real iPhone does after an hour in the background has not been seen.
+- The tap on a note was tried by a script, which cannot press a real notification. On a real phone it has not been tapped yet.
 - Tests on real cheap phones and on iPhones. So far: a laptop, and phones imitated on a computer.
 - The word filter has not been checked by native speakers of every language in it.
 - Much of the code is written in very long lines. Tools check it, but it is harder to read than it should be.
