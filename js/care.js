@@ -1,7 +1,8 @@
 /* Deedholm care: what the game does when something outside it goes wrong. On a good day nothing in this file is ever seen.
    - The picture. A phone may take the 3D picture away from a page that waited in the background. three.js asks for it back, and a moment later the village
      is drawn again. If it has not come back after a few seconds of looking at it, the player is told, with a button that loads the game again.
-     Loading again costs nothing: the village and a running clock are saved all the time.
+     Loading again costs nothing: the village and a running clock are saved all the time. A player who says "Not now" is told again the next time
+     they come back to the page, if the picture is still missing.
    - A mistake that repeats. One error is nobody's business. The same error again and again means something is stuck, and the same button is offered, once.
    - A new version. play.js tells a player who is looking. Here it is simply taken at the first moment when nobody is looking and nothing is going on.
    - Room. The browser is asked not to clear the village away when the device runs short of space.
@@ -9,10 +10,11 @@
 (function () {
 'use strict';
 const U = window.UI, { $ } = U;
-const TEXT = { lost: 'The picture of your village has gone missing. The village itself is safe.', stuck: 'Something has gone wrong. Your village is safe.', again: 'Load again' };
+const TEXT = { lost: 'The picture of your village has gone missing. The village itself is safe.', stuck: 'Something has gone wrong. Your village is safe.', again: 'Load again', later: 'Not now' };
 const load = () => location.reload();
-/* a notice that stays until it is dealt with. It looks like the other notes at the top, but no clock takes it away */
-let note = null, about = ''; const tell = (k, t) => { if (note && note.isConnected) return; about = k; note = document.createElement('div'); note.className = 'stay'; note.setAttribute('role', 'alert'); note.innerHTML = `<span>${U.esc(t)}</span><button>${U.esc(TEXT.again)}</button>`; note.querySelector('button').onclick = load; $('#toasts').append(note); },
+/* a notice that stays until it is dealt with. It looks like the other notes at the top, but no clock takes it away. The player can always put it away:
+   on a small phone it lies over the top of an open page, and no question in this game is without a way to say no */
+let note = null, about = ''; const tell = (k, t) => { if (note && note.isConnected) return; about = k; const n = note = document.createElement('div'); n.className = 'stay'; n.setAttribute('role', 'alert'); n.innerHTML = `<span>${U.esc(t)}</span><button>${U.esc(TEXT.again)}</button><button>${U.esc(TEXT.later)}</button>`; const b = n.querySelectorAll('button'); b[0].onclick = load; b[1].onclick = () => { n.remove(); if (note === n) note = null; }; $('#toasts').append(n); },
   untell = k => { if (note && about === k) { note.remove(); note = null; } };
 
 /* ---------- The picture ---------- */

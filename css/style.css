@@ -245,7 +245,7 @@ body:has(#boot.title) :is(#hud,#nav,#side,#hint,#timer,#bubbles,#sites,#toasts){
 #kbTag{position:absolute;left:0;top:0;z-index:3;pointer-events:none;padding:5px 11px;border-radius:999px;background:#14303ae8;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 0 0 2px #f3b32e}
 dl.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;text-align:start;margin:16px 0 18px}dl.keys dt{font-weight:700;white-space:nowrap}dl.keys dd{margin:0;color:var(--mute)}
 .kbhint{margin-top:4px}
-/* ---------- care ---------- a note that stays until it is dealt with (js/care.js) */
-#toasts .stay button{white-space:nowrap;flex:none}
+/* ---------- care ---------- a note that stays until it is dealt with (js/care.js): the words on top, its two buttons below them and far apart */
+#toasts .stay{flex-wrap:wrap;gap:2px 12px}#toasts .stay span{flex:1 1 100%}#toasts .stay button{white-space:nowrap;flex:none}#toasts .stay button+button{margin-left:auto;color:#fff;font-weight:600}
 /* the faded ink of the research book, a shade darker: small print on parchment was below the contrast that is asked of text (4.5 to 1) */
 .book{--fade:light-dark(#7b6745,#b8a57e)}
