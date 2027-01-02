@@ -18,6 +18,8 @@ jobs:
         run: node tools/check/devices.js
       - name: Everything that can be built fits on the island
         run: node tools/simulate.js fit
+      - name: Where the water lies
+        run: node tools/check/water.js
       - name: What players may and may not do
         run: node tools/rules/test.js
   rules:

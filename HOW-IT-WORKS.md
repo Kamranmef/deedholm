@@ -66,7 +66,7 @@ Closing the last five properly needs a server that plays the game itself, which 
 
 ## Slow phones
 
-The game watches its own speed. When pictures come too slowly it mows the lawn thinner, refreshes some things less often and halves the frame rate, and later tries again. The characters who talk do the same: fewer hairs first, then a smaller picture, then fewer pictures a second. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
+The game watches its own speed. When pictures come too slowly it mows the lawn thinner, leaves out the finest ripples on the water, refreshes some things less often and halves the frame rate, and later tries again. The characters who talk do the same: fewer hairs first, then a smaller picture, then fewer pictures a second. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
 
 ## How many players it can take
 
