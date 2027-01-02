@@ -99,7 +99,7 @@ function miles() { const S = U.S; if (!S || !S.flags.started || S.dev || U.visit
 setInterval(() => { if (!document.hidden && window.Deedholm) miles(); }, 9000);
 
 /* ================= Postcards ================= */
-let photo = null, shot = null;
+let photo = null, shot = null; Object.defineProperty(X, 'shooting', { get: () => !!photo }); /* js/keys.js asks */
 function leave() { if (!photo) return; photo.remove(); photo = null; document.body.classList.remove('photo'); World.onTap = tapWas; U.render(); } let tapWas = null;
 A.photo = () => { if (!U.has3D) return toast(TEXT.cardNo); if (photo || U.S.ses && Play.open()) return; if (!$('#modal').hidden) shut(); U.close(); document.body.classList.add('photo'); tapWas = World.onTap; World.onTap = () => { }; photo = document.createElement('div'); photo.id = 'photo'; photo.innerHTML = `<p>${TEXT.cardHow}</p><div class="row"><button class="round" data-act="photoOff" aria-label="${TEXT.close}">${ic('x')}</button><button class="shutter" data-act="snap" aria-label="${TEXT.snap}"></button><span style="width:44px"></span></div>`; document.body.append(photo); photo.querySelector('.shutter').focus({ preventScroll: true }); };
 A.photoOff = leave; document.addEventListener('keydown', e => { if (photo && e.key === 'Escape') { e.stopPropagation(); leave(); } }, true);
@@ -118,17 +118,4 @@ A.cardShare = async () => { try { await navigator.share({ files: [shot], title: 
 
 /* ================= Links from the calendar and from the app's icon ================= */
 { const q = new URLSearchParams(location.search), go = q.get('go'), pl = q.get('plan'); if (go || pl) { history.replaceState(null, '', location.pathname); let n = 0; const t = setInterval(() => { if (++n > 240) return clearInterval(t); if (!window.Deedholm || !U.S.flags.started || $('#boot') || Story.active || Scenes.active() || !$('#modal').hidden) return; clearInterval(t); if (U.S.ses) return Play.show(); if (pl && item(pl) || go === 'today') U.open('today', { tab: 'day' }); else if (G.KINDS[go]) U.open('start', { k: go }); else if (go === 'start') U.open('start', { x: 1 }); }, 500); } }
-
-/* ================= Keyboards and screen readers =================
-   A window keeps the Tab key inside, and gives the focus back to where it was. Numbers open the five pages. */
-const m = $('#modal'), sh = $('#sheet'); let back = null, backS = null, keys = false; addEventListener('keydown', () => { keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
-const can = r => [...r.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(e => !e.disabled && e.offsetParent !== null);
-addEventListener('focusin', e => { if (!m.contains(e.target)) back = e.target; if (!sh.contains(e.target) && !m.contains(e.target)) backS = e.target; });
-new MutationObserver(() => { if (m.hidden && back && back.isConnected && keys && (document.activeElement === document.body || !document.activeElement)) back.focus({ preventScroll: true }); }).observe(m, { attributes: true, attributeFilter: ['hidden'] });
-sh.setAttribute('role', 'region'); sh.setAttribute('aria-labelledby', 'sheetTitle'); $('#sheetTitle').tabIndex = -1; $('#sheetTitle').style.outline = 'none';
-new MutationObserver(() => { if (!keys) return; if (!sh.hidden) $('#sheetTitle').focus({ preventScroll: true }); else if (backS && backS.isConnected && $('#modal').hidden) backS.focus({ preventScroll: true }); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Tab' && !m.hidden) { const l = can(m); if (!l.length) return; const i = l.indexOf(document.activeElement); if (i < 0 || (e.shiftKey ? i === 0 : i === l.length - 1)) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); } return; }
-  if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-5]$/.test(e.key) || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !m.hidden || Story.active || !U.S.flags.started || U.visiting || U.placing || photo || Play.open() || $('#boot')) return; e.preventDefault(); U.open(['today', 'build', 'start', 'research', 'journal'][e.key - 1]);
-});
 })();

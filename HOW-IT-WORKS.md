@@ -70,6 +70,16 @@ Closing the last five properly needs a server that plays the game itself, which 
 - Typed messages are off on the live site. Friends can only send ready-made lines. Age is what the player says it is, and a question like that is not proof. That is why the chat stays off and does not rely on it.
 - Names go through a word filter. It knows disguised spellings, but no filter knows everything. Players can report and block.
 
+## The first visit, and visits after it
+
+The first visit fetches about 1.7 MB before the title shows, and about 3.3 MB in all: the rest is the four who talk, the sounds, and what is needed to play with no connection. `sw.js` keeps a copy of every file. It asks the server about each one, so nothing stale gets in, but a file the browser already holds is not fetched a second time. Up to version 3.10 every file came over the line twice on a first visit, 5 MB in all. After the first visit the game opens from the copy on the device, and a new version only fetches the files that changed.
+
+Most of the 1.7 MB is the people, the animals and the library that draws in 3D. They are needed to draw the village, so they were left alone.
+
+## Keyboards and screen readers
+
+`js/keys.js` holds all of it. The village is a drawing, so every building also gets a real button inside the `canvas` element, where screen readers and the Tab key find it. The buttons are one stop for the Tab key, and the arrow keys move between them by where the buildings are on the screen. A key never does anything by itself: it ends in the same call as a tap, so the rules cannot differ.
+
 ## Slow phones
 
 The game watches its own speed. When pictures come too slowly it mows the lawn thinner, refreshes some things less often and halves the frame rate, and later tries again. The characters who talk do the same: fewer hairs first, then a smaller picture, then fewer pictures a second. *Settings, Movement, Nothing* calms it further. To find the cause on a real phone, connect it to a computer, open the browser's tools, record a few seconds under Performance and look at what takes longest.
@@ -80,6 +90,7 @@ The ranking is one shared list, read once and kept for a few minutes. It has roo
 
 ## Not done yet
 
+- The keys were tried in a browser driven by a script, not by somebody who uses a screen reader every day. Villagers and animals cannot be reached with the keyboard yet.
 - Tests on real cheap phones and on iPhones. So far: a laptop, and phones imitated on a computer.
 - The word filter has not been checked by native speakers of every language in it.
 - Much of the code is written in very long lines. Tools check it, but it is harder to read than it should be.

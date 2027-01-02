@@ -211,3 +211,18 @@ body.photo :is(#hud,#nav,#side,#hint,#timer,#bubbles,#sites,#coach,#arrow,#toast
 #boot.title{background:linear-gradient(#14303ae0,#14303a66 34%,#14303a33 62%,#14303ad9);place-content:end center;padding:0 20px calc(9vh + var(--sb));text-shadow:0 2px 14px #0b1f28b0}#boot.title .lg{position:absolute;inset:calc(11vh + var(--st)) 0 auto}#boot.title .lg svg{width:54px;height:54px;color:#f3b32e;filter:drop-shadow(0 0 20px #f3b32eb0)}#boot.title h1{font-size:clamp(68px,19vw,118px);line-height:.95}#boot.title p{font-size:19px;max-width:330px;font-weight:600}#boot.title .btn{min-width:230px;min-height:60px;font-size:20px;text-shadow:none;box-shadow:0 8px 30px #0b1f2890}#boot.title .link{color:#fff}
 body:has(#boot.title) :is(#hud,#nav,#side,#hint,#timer,#bubbles,#sites,#toasts){visibility:hidden}
 @media (max-height:460px){#boot.title{padding-bottom:14px}#boot.title .lg{top:4px}#boot.title h1{font-size:56px}#boot.title .lg svg{display:none}}
+/* ---------- the first screen while the game arrives ---------- */
+#boot .wait{position:relative;padding-bottom:24px}
+#boot .wait::before,#boot .wait::after{content:'';position:absolute;left:50%;bottom:6px;height:3px;border-radius:2px;margin-left:-60px}
+#boot .wait::before{width:120px;background:#ffffff24}
+#boot .wait::after{width:44px;background:#ffd15c;animation:wait 1.1s ease-in-out infinite alternate}
+@keyframes wait{to{transform:translateX(76px)}}
+#boot .slow{display:none}
+#boot .wait+.slow{display:block;font-size:14px;color:#c7dadb;opacity:0;animation:slow .8s 7s forwards}
+@keyframes slow{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#boot .wait::after{width:120px;animation:waitCalm 1.4s ease-in-out infinite alternate}@keyframes waitCalm{from{opacity:.25}to{opacity:1;transform:none}}}
+/* ---------- keys ---------- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#kbTag{position:absolute;left:0;top:0;z-index:3;pointer-events:none;padding:5px 11px;border-radius:999px;background:#14303ae8;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 0 0 2px #f3b32e}
+dl.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;text-align:start;margin:16px 0 18px}dl.keys dt{font-weight:700;white-space:nowrap}dl.keys dd{margin:0;color:var(--mute)}
+.kbhint{margin-top:4px}

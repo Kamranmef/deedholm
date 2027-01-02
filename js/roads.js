@@ -93,7 +93,7 @@ function way() { const l = aim(); on.hint = l.length ? G.wayTo(S(), l) : null; }
 function show() { if (on) World.plan({ hint: on.hint, cut: cut().map(b => b.i) }); }
 function bar() {
   if (!on) return; const l = cut(), t = Math.floor(S().goods.timber), h = on.hint, n = h ? h.reduce((a, [x, y]) => a + G.roadPrice(x, y), 0) : 0; $('#placeBar').hidden = false; $('#nav').hidden = true;
-  $('#placeBar').innerHTML = `<div><h3>Roads</h3><p class="small">${l.length ? `<b>No road yet:</b> ${UI.esc(list(l))}.${h ? ` The bright squares are the shortest way, ${n} timber.` : l.length && !h ? ' No road can reach it there. Move it, or make room.' : ''}` : 'Every building has a road to the fire.'}</p><p class="small mute">Tap a square or drag along the ground. ${G.ROAD_COST.land} timber each, ${G.ROAD_COST.stream} for a bridge. Tap a road to take it up and get the timber back. You have <b class="num">${UI.fmt(t)}</b>.</p></div><div class="row"><button class="btn main grow" data-act="roadDone">Done</button></div>`;
+  $('#placeBar').innerHTML = `<div><h3>Roads</h3><p class="small">${l.length ? `<b>No road yet:</b> ${UI.esc(list(l))}.${h ? ` The bright squares are the shortest way, ${n} timber.` : l.length && !h ? ' No road can reach it there. Move it, or make room.' : ''}` : 'Every building has a road to the fire.'}</p><p class="small mute">Tap a square or drag along the ground. ${G.ROAD_COST.land} timber each, ${G.ROAD_COST.stream} for a bridge. Tap a road to take it up and get the timber back. You have <b class="num">${UI.fmt(t)}</b>.</p></div><div class="row">${h && h.length && !(window.Story && Story.teaching()) ? '<button class="btn grow" data-act="roadLay">Lay the bright squares</button>' : ''}<button class="btn main grow" data-act="roadDone">Done</button></div>`;
 }
 /* after every change: the road at once, and the whole scene a moment later */
 function changed() { way(); show(); World.roads(); bar(); UI.hud(); clearTimeout(due); due = setTimeout(() => { if (!on) return; World.sync(S(), { animate: true }); UI.save(); }, 420); if (on.auto && on.id && !aim().length) { const b = UI.find(on.id); setTimeout(() => { if (on && on.auto && !aim().length) { R.close(); UI.toast(`${UI.esc(nm(b))}: joined to the fire.`); UI.play('coin'); if (window.Story) Story.guide(); } }, 650); } }
@@ -111,7 +111,9 @@ function along(x, y) {
 function finish() { stroke = null; }
 /* without 3D there is no ground to draw on, so the shortest road is laid for the player at the usual price */
 function lay2D(id) { const l = id ? [UI.find(+id)] : cut(); let n = 0, bad = ''; for (const b of l) { const w = b && !G.joined(S(), b) ? G.wayTo(S(), [b]) : []; if (!w) { bad = `No road can reach the ${nm(b)} there.`; continue; } for (const [x, y] of w) { const e = G.layRoad(S(), UI.logs, x, y, now()); if (e) { bad = e; break; } n++; } } UI.save(); UI.render(); UI.toast(bad ? UI.esc(bad) : n ? `Road laid: ${UI.plural(n, 'square')}.` : 'Every building has a road.'); return true; }
-Object.assign(UI.A, { road(d) { R.open(d.id); }, roadDone() { R.close(); } });
+/* the whole of the shortest way in one go, for what it costs to lay it square by square. It stops where the timber runs out */
+R.lay = () => { if (!on || !on.hint) return; let n = 0; for (const [x, y] of on.hint) { if (G.roadOn(S(), x, y)) continue; if (!put(x, y)) break; n++; } if (n) { UI.play('build'); UI.buzz(14); changed(); } };
+Object.assign(UI.A, { road(d) { R.open(d.id); }, roadDone() { R.close(); }, roadLay() { R.lay(); } });
 
 /* the sign above a building that has no road */
 const was = Play.frame; Play.frame = dt => {
