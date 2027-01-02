@@ -16,6 +16,8 @@ jobs:
         run: node tools/check/saves.js
       - name: A phone, a computer and a tablet with the same village
         run: node tools/check/devices.js
+      - name: Exercises, muscles, calories and flashcards
+        run: node tools/check/gym.js
       - name: Everything that can be built fits on the island
         run: node tools/simulate.js fit
       - name: What players may and may not do
