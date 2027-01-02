@@ -246,6 +246,6 @@ body:has(#boot.title) :is(#hud,#nav,#side,#hint,#timer,#bubbles,#sites,#toasts){
 dl.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;text-align:start;margin:16px 0 18px}dl.keys dt{font-weight:700;white-space:nowrap}dl.keys dd{margin:0;color:var(--mute)}
 .kbhint{margin-top:4px}
 /* ---------- care ---------- a note that stays until it is dealt with (js/care.js) */
-#toasts .stay button{white-space:nowrap}
+#toasts .stay button{white-space:nowrap;flex:none}
 /* the faded ink of the research book, a shade darker: small print on parchment was below the contrast that is asked of text (4.5 to 1) */
 .book{--fade:light-dark(#7b6745,#b8a57e)}
