@@ -23,7 +23,7 @@ X.addSub = n => { n = n.trim().slice(0, 30); if (!n) return ''; const s = findSu
 /* when a session begins: load the exercises, the subject or the employer */
 const CARDIO = { running: 'Running', cycling: 'Cycling', swimming: 'Swimming', walk: 'Walking' }; const lastOf = f => { for (let i = U.logs.length - 1; i >= 0; i--) if (!U.logs[i].del && f(U.logs[i])) return U.logs[i]; return null; };
 X.begin = (s, o) => {
-  if (s.k === 'workout') { const was = lastOf(l => l.k === 'workout' && l.a === s.a && l.x), c = CARDIO[s.a.toLowerCase()]; s.x = was ? was.x.slice(0, 8).map(e => ({ e: e.e, t: G.typeOf(e), s: [] })) : c ? [{ e: c, t: 'd', s: [] }] : G.BIG.map(b => ({ e: b[1], t: 'w', s: [] })); s.x[0].s.push([0, 0, 0]); s.o = 0; }
+  if (s.k === 'workout') { const was = lastOf(l => l.k === 'workout' && l.a === s.a && l.x), c = CARDIO[s.a.toLowerCase()]; s.x = was ? was.x.slice(0, 8).map(e => ({ e: e.e, t: G.typeOf(e), s: [] })) : c ? [{ e: c, t: 'd', s: [] }] : Gym.first(s.a).map(e => ({ e: e.n, t: e.t, s: [] })); s.x[0].s.push([0, 0, 0]); s.o = 0; }
   if (s.k === 'study') { s.sub = (o && o.sub) || ''; s.st = { tp: [], wk: [], bk: [] }; } if (s.k === 'project' || s.k === 'work') s.st = {};
   if (s.k === 'work' && !G.UNPAID.includes(s.a)) { const l = lastOf(q => q.k === 'work' && q.job), j = U.S.jobs.find(q => l && q.i === l.job.i) || U.S.jobs[0]; if (j) s.job = { ...j }; }
   pend = {}; more = '';

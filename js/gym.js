@@ -356,5 +356,8 @@ const PLAN = { full: ['qu', 'ch', 'la', 'ha', 'fd', 'ab', 'gl', 'ub'], push: ['c
 const HAVE = { gym: null, dumb: ['dumb', 'body'], body: ['body'] };
 /* load: what was trained lately, so the muscles that had least come first. rand: 0 to 1 */
 X.plan = (focus, kit, n, load, rand) => { const have = HAVE[focus === 'quick' ? 'body' : kit], out = [], seen = new Set(), want = PLAN[focus].map((m, i) => [m, i + (load[m] || 0) * .35]).sort((a, b) => a[1] - b[1]).map(q => q[0]); for (let i = 0; out.length < n && i < want.length * 4; i++) { const m = want[i % want.length], c = list.filter(e => e.a.includes(m) && !['stretch', 'sport', 'fight', 'cardio'].includes(e.g) && !seen.has(e.mv) && !seen.has(e.n) && (!have || have.includes(e.kit)) && e.t !== 'd' && (focus !== 'quick' || e.met >= 3.8)).sort((a, b) => b.a.length + b.b.length - a.a.length - a.b.length); if (!c.length) continue; const e = c[Math.floor(rand() * Math.min(5, c.length))]; seen.add(e.mv); seen.add(e.n); out.push(e); } return out.sort((a, b) => b.met - a.met || b.b.length - a.b.length); };
+/* what waits in the panel the first time somebody starts a session with this title */
+const FIRST = { 'push day': ['Bench press', 'Overhead press', 'Tricep pushdown'], 'pull day': ['Deadlift', 'Barbell row', 'Lat pulldown'], 'leg day': ['Squat', 'Romanian deadlift', 'Leg press'], 'upper body': ['Bench press', 'Barbell row', 'Overhead press'], conditioning: ['Burpees', 'Kettlebell swing', 'Mountain climbers'], sport: ['Football'] };
+X.first = title => { const e = X.get(title), l = FIRST[norm(title)]; return l ? l.map(X.get).filter(Boolean) : e ? [e] : ['Bench press', 'Squat', 'Deadlift'].map(X.get); };
 root.Gym = X;
 })(typeof window === 'undefined' ? globalThis : window);

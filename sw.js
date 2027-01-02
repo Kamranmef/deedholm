@@ -1,5 +1,5 @@
 /* Makes the installed app work with no connection. Bump VERSION when you change any file. */
-const VERSION = 'deedholm-3.10';
+const VERSION = 'deedholm-3.10.1';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'fonts/grenze.woff2', 'fonts/figtree.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'lib/three.min.js',
   ...['move', 'clock', 'content', 'data', 'rules', 'gym', 'clay', 'trees', 'models', 'bones', 'folk', 'habits', 'lawn', 'world', 'rooms', 'moves', 'scenes', 'battle', 'cast', 'sound', 'music', 'fit', 'store', 'config', 'words', 'cloud', 'story', 'book', 'ui', 'screens', 'panels', 'desk', 'journal', 'play', 'roads', 'marks', 'pets', 'birds', 'voyage', 'mod', 'pals', 'boot'].map(f => `js/${f}.js`),
   ...['folk', 'land', 'beasts', 'pets', 'birds', 'cast'].map(f => `models/${f}.js`), 'sound/voices.js', 'sound/place.js', 'privacy.html', 'terms.html'];
