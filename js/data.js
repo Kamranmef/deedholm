@@ -6,8 +6,9 @@ const KINDS = {
   workout: { cur: 'brawn', name: 'Workout', verb: 'Train', target: 300, acts: ['Push day', 'Pull day', 'Leg day', 'Full body', 'Upper body', 'Wrestling', 'Running', 'Cycling', 'Swimming', 'Conditioning', 'Stretching', 'Walk', 'Sport'], fx: ['Easy', 'Solid', 'Hard'] },
   study: { cur: 'insight', name: 'Study', verb: 'Study', target: 480, acts: ['Reading', 'Lecture', 'Revision', 'Problem set', 'Past paper', 'Flashcards', 'Coursework', 'Course video', 'Language'], fx: ['Light', 'Focused', 'Deep'] },
   project: { cur: 'craft', name: 'Project', verb: 'Build', target: 300, acts: ['New feature', 'Bug fixing', 'Design', 'Refactor', 'Write-up', 'Tests', 'Release', 'Learning a tool', 'Portfolio page'], fx: ['Tinkering', 'Steady', 'In the zone'] },
-  work: { cur: 'coin', name: 'Work', verb: 'Work', target: 1200, acts: ['Shift', 'Client work', 'Tutoring', 'Freelance', 'Admin', 'Applications', 'Overtime'], fx: ['Quiet', 'Normal', 'Full on'] }
+  work: { cur: 'coin', name: 'Work', verb: 'Work', target: 1200, acts: ['Shift', 'Client work', 'Tutoring', 'Freelance', 'Admin', 'Applications', 'Overtime', 'Chores', 'Caring for somebody', 'Volunteering', 'Errands'], fx: ['Quiet', 'Normal', 'Full on'] }
 };
+const UNPAID = ['Chores', 'Caring for somebody', 'Volunteering', 'Errands']; /* work that nobody pays for, and that counts all the same */
 const KIND = Object.keys(KINDS), CURS = KIND.map(k => KINDS[k].cur);
 const CUR = { brawn: { name: 'Brawn', kind: 'workout' }, insight: { name: 'Insight', kind: 'study' }, craft: { name: 'Craft', kind: 'project' }, coin: { name: 'Coin', kind: 'work' } };
 const GOODS = { food: { name: 'Food', age: 1 }, timber: { name: 'Timber', age: 1 }, stone: { name: 'Stone', age: 3 }, iron: { name: 'Iron', age: 4 }, coal: { name: 'Coal', age: 5 }, power: { name: 'Power', age: 6 } };
@@ -164,5 +165,5 @@ const T = {
 };
 const TT = Object.keys(T);
 
-root.DATA = { KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, UNITS, DECO, T, TT };
+root.DATA = { UNPAID, KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, UNITS, DECO, T, TT };
 })(typeof window !== 'undefined' ? window : globalThis);

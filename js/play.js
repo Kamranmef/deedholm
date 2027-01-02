@@ -9,7 +9,7 @@ const body = (c, on) => document.body.classList.toggle(c, !!on);
 let view = '', voiceT = 0, fill = -1; /* view: '' hidden, clock, short, form, cheer */
 const KN = { workout: 'brawn', study: 'insight', project: 'craft', work: 'coin' };
 const running = () => { const s = U.S.ses; return s && s.run && G.sesLeft(U.S, now()) > 0; }, panOn = () => U.S.opts.pan !== 0;
-const theme = () => Rooms.pick(U.S.ses, U.S.opts.rooms);
+const theme = () => { const m = Desk.mate(U.S.ses); return Rooms.pick(U.S.ses, U.S.opts.rooms) + (m ? '>' + m : ''); };
 function room(st) { if (!U.has3D) return; const s = U.S.ses; if (!s) return; fill = Math.min(12, Math.floor(G.sesMs(U.S, now()) / 6e5)); frame(); Scenes.session(theme(), fill, st || (running() && !Panels.resting() ? 'run' : 'pause')); }
 /* where the little room is drawn: beside the clock on a phone, left of the panel on a wide screen */
 /* the part of the screen that nothing covers: the people are kept in there */
