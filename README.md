@@ -42,7 +42,12 @@ It all goes into the **Journal**: a strength graph for every exercise (as a one-
 - **Lanterns.** Every day with a session lights one, and lanterns in a row are your streak. A rest day never breaks it, and a jar of lamp oil, earned every seven days, saves a day you missed.
 - **Raids.** From the second age the witch's Brambles row over once a day. They jump off the boats and swarm the beach, and your fighters meet them with spears, arrows, cannonballs and lightning. Build walls and watchtowers, hire fighters, tap raiders to throw sparks, and spend energy on three powers: a barrage, a rally and a blinding flash. They can take goods and damage buildings, never your currencies, levels or settlers.
 - **Voyages.** From the Iron Age a port sends one ship a day to raid another village: real players' villages if accounts are on, made-up ones if not. The village you raid loses nothing.
-- **You lay the roads.** They cost a little of what the village makes, never what you earned, and a building only works when a road joins it to the Hearth.
+- **Your plan.** Write down what you mean to do, today, on a day you pick, or every week. Starting it takes one tap, and finishing the session crosses it off. A plan pays nothing: only time on the clock does. Each thing can go into your own calendar, so the reminder still comes when the game is closed.
+- **Start again.** The sessions you do most are one tap away on the Today page.
+- **Swap at the Hearth.** From the first day four of one currency can be swapped for one of another, so nobody is stuck because they have no paid work or do not train. A market gives a better rate.
+- **Milestones and postcards.** The journal counts what you have really done, from the first ten hours to the last age. A postcard of your village can be saved or sent to a friend.
+- **You lay the roads.** They cost a little of what the village makes, never what you earned, and a building only works when a road joins it to the Hearth. Lay them square by square, or the shortest way in one go.
+- **Without a mouse.** Every building is also a button for the keyboard and for screen readers. The arrow keys go from building to building and move what you are putting down, 1 to 5 open the pages, and ? lists the keys.
 - **People with a life of their own.** They sit round the fire, dance when it gets dark, feed the ducks, throw snowballs, play tag, yawn, tie a boot, and tell each other things with their hands. Children run everywhere.
 - **Cats, kittens and rabbits** live in the village. Each has its own corner and its own character. They wash, stretch, chase butterflies, sit on roofs, run for shelter when it rains, pounce into snow and leave paw prints in it, and purr when you tap them.
 
@@ -108,6 +113,9 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/fit.js` | Keeps text inside its box on every screen size |
 | `js/ui.js`, `js/play.js` | Menus and rewards; the clock, defence, music lists, accounts and rankings |
 | `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
+| `js/plan.js` | The plan, starting again, milestones and postcards |
+| `js/keys.js` | Keyboard and screen reader use: the keys, a button for every building, the gold frame |
+| `js/care.js` | When something outside the game goes wrong: a 3D picture that is lost, an error that repeats, a new version taken quietly |
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
 | `js/boot.js` | Starts the game, and offers earlier versions if the saved village is broken |

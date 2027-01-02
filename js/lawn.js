@@ -64,7 +64,7 @@ L.plant = function (scene, S, season, f) {
 
 /* ---------- Every frame ---------- movers: [x, z, how wide] of whoever is near the middle of the picture */
 L.step = function (view, cam, ease, movers) {
-  if (!carpets) return; const span = view.span, on = span < 27 && ease < 3, lod = Math.log2(Math.max(span, 3.2) / 3.2), all = 1 - step(19, 27, span); U.uNear.value = on ? all * (1 - step(6, 16, span) * .5) : 0; U.uWide.value = Math.pow(2, Math.max(0, lod) * .80) * (1 + ease * .25); const e = cam.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1; U.uSide.value.set(e[0] / l, e[2] / l); const fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
+  if (!carpets) return; const span = view.span, on = span < 27, lod = Math.log2(Math.max(span, 3.2) / 3.2), all = 1 - step(19, 27, span); U.uNear.value = on ? all * (1 - step(6, 16, span) * .5) : 0; U.uWide.value = Math.pow(2, Math.max(0, lod) * .80) * (1 + ease * .25); const e = cam.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1; U.uSide.value.set(e[0] / l, e[2] / l); const fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
   const P = U.uP.value; for (let i = 0; i < P.length; i++) { const m = movers[i]; if (m) P[i].set(m[0], m[1], m[2], 0); else P[i].set(999, 999, .01, 0); }
   carpets.forEach((m, l) => { const flo = l === LEVELS, s = flo ? .44 : FINE * Math.pow(2, l), own = m.material.own, grow = flo ? clamp(3.1 - lod, 0, 1) : clamp(1.7 + l - ease - lod, 0, 1) * (l > lod + 3.4 ? 0 : 1); m.visible = on && grow * all > .01; if (!m.visible) return; const R = (flo ? 26 : RING) * s, a = Math.min(R * .3, span * .35) * fl; own.uC.value.set(Math.round((view.x + fx / fl * a) / s / 2) * 2, Math.round((view.z + fz / fl * a) / s / 2) * 2); own.uL.value.set(s, grow * all, R - s * 2); });
 };

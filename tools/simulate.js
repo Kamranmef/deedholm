@@ -75,4 +75,4 @@ function play(share, weeks, kinds = G.KIND, quiet, from) {
 }
 const sum = c => G.CURS.reduce((s, k) => s + (c[k] || 0), 0);
 module.exports = { play, fit };
-if (require.main === module) { const a = process.argv.slice(2); if (a[0] === 'fit') process.exit(fit() ? 0 : 1); if (a.length) play(+a[0], +(a[1] || 200)); else { play(1, 220); play(2, 220); play(.5, 60); play(1, 60, ['workout']); } }
+if (require.main === module) { const a = process.argv.slice(2); if (a[0] === 'fit') process.exit(fit() ? 0 : 1); if (a.length) play(+a[0], +(a[1] || 200)); else { play(1, 220); play(2, 220); play(.5, 60); play(1, 60, ['workout']); play(1, 60, ['workout', 'study', 'project']); } }
