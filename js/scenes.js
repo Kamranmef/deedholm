@@ -11,10 +11,10 @@ X.session = function (theme, n, state) {
   const W = World._; if (!theme) { World.stage = null; if (room) { room.made.drop(); room = null; } return; }
   const tallNow = () => { const F = X.frame, cv = W.canvas; return F ? (F.x1 - F.x0) / Math.max(1, F.y1 - F.y0) < 1.15 : cv.clientWidth < cv.clientHeight * 1.05; };
   if (room && room.theme === theme && room.tall === tallNow() && room.age === W.age) { room.set(state, n); World.stage = room; return; } const was = room; if (was) was.made.drop();
-  const scene = new V.Scene(), night = W.night > .5, tall = tallNow(); scene.background = new V.Color(Rooms.THEME[theme].wall).multiplyScalar(night ? .5 : .8);
+  const scene = new V.Scene(), night = W.night > .5, tall = tallNow(); scene.background = new V.Color(Rooms.THEME[theme.split('>')[0]].wall).multiplyScalar(night ? .5 : .8);
   const cam = new V.PerspectiveCamera(26, 1, 1, 60), sun = new V.DirectionalLight(night ? '#a9b8e8' : '#fff1da', night ? .36 : .56), hemi = new V.HemisphereLight(night ? '#aab6da' : '#eef4f8', '#a58d70', night ? .54 : .64); sun.position.set(-3.5, 7.5, 6.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sw = tall ? 3 : 6; Object.assign(sun.shadow.camera, { left: -sw, right: sw, top: 4.5, bottom: -3.5, near: 1, far: 22 }); sun.shadow.bias = -.0015; sun.shadow.normalBias = .02; scene.add(sun, hemi);
   for (const x of tall ? [0] : [-2.6, 2.6]) { const l = new V.PointLight('#ffbf78', night ? .75 : .26, 7.5, 1.4); l.position.set(x, 2.5, .5); scene.add(l); }
-  const made = Rooms.build({ theme, scene, W, age: W.age, tall, night, winter: Clay.snow.value > 0 });
+  const made = Rooms.build({ theme: theme.split('>')[0], mate: theme.split('>')[1], scene, W, age: W.age, tall, night, winter: Clay.snow.value > 0 });
   const conf = [], confM = new V.InstancedMesh(new V.BoxGeometry(.09, .09, .02), new V.MeshBasicMaterial(), 160); for (let i = 0; i < 160; i++) confM.setColorAt(i, new V.Color(['#E4572E', '#7B5BD6', '#1FA39A', '#E9A820', '#fff7e6'][i % 5])); confM.count = 0; confM.frustumCulled = false; scene.add(confM); const D = new V.Object3D(); let ease0 = null;
   room = { theme, tall, age: W.age, scene, cam, made, st: null,
     set(st, k) { made.bulbs(k); if (st === this.st) return; this.st = st; if (st === 'done') for (let i = 0; i < 160; i++) conf.push({ x: (rnd() - .5) * (tall ? 4 : 8), y: 3 + rnd() * 2.4, z: (rnd() - .3) * 2.6, v: .7 + rnd() * .9, r: rnd() * 6 }); },

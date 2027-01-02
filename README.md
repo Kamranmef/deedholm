@@ -94,6 +94,7 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/sound.js`, `sound/` | The sounds of the village, placed on the map |
 | `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
 | `js/rooms.js` | The 18 session rooms, and how one is chosen from the words you use |
+| `js/moves.js` | A villager for every movement in the exercise library, and for each way of studying, building and working |
 | `js/battle.js` | The raids: who fights whom, what flies, the health bars and your powers |
 | `js/roads.js` | How roads are drawn, and how the player lays them |
 | `js/lawn.js` | The grass: carpets of blades that follow the camera, flowers, fallen leaves, and the fine detail of the ground |
@@ -108,6 +109,8 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/fit.js` | Keeps text inside its box on every screen size |
 | `js/ui.js`, `js/play.js` | Menus and rewards; the clock, defence, music lists, accounts and rankings |
 | `js/panels.js` | The page beside the clock: sets, rest timer, study, Pomodoro, notes, pay |
+| `js/desk.js` | What the panels show on top of that: muscles, calories, the exercise finder, flashcards, steps, expenses, invoices |
+| `js/gym.js` | The exercise library, which muscles each one trains, and the energy sums. Draws nothing |
 | `js/journal.js` | Strength graphs, study calendar, monthly pay and the Monday paper |
 | `js/voyage.js` | The harbour and raids on other villages |
 | `js/boot.js` | Starts the game, and offers earlier versions if the saved village is broken |

@@ -54,6 +54,8 @@ function survey() {
   void old;
 }
 const open = (x, z) => G.tile(tt(x), tt(z)) === 'land' && !occ[tt(x) + ',' + tt(z)] && G.ringOf(tt(x), tt(z)) <= S().land && W().shore(x, z) < -.24 && Math.hypot(x, z) > 1.9, clear = (x, z) => { const q = { x, z }; W().push(q, .2); return Math.hypot(q.x - x, q.z - z) < .02; };
+/* land of the village, built on or not. Nobody runs off into the wild wood */
+const ours = (x, z) => G.tile(tt(x), tt(z)) === 'land' && G.ringOf(tt(x), tt(z)) <= S().land && W().shore(x, z) < -.24;
 /* a free spot in the grass not far away */
 const lawn = (w, a, b) => { for (let i = 0; i < 18; i++) { const t = rnd(0, TAU), r = rnd(a, b), x = w.x + sin(t) * r, z = w.z + cos(t) * r; if (open(x, z) && !G.roadOn(S(), tt(x), tt(z)) && clear(x, z) && !World.folk().some(o => o !== w && far(o.do || o, { x, z }) < .5)) return { x, z }; } return null; };
 
@@ -91,20 +93,21 @@ H.run = function (w, dt, p) {
     if (d.k === 'lob' && !d.n && t > .58) { d.n = 1; const o = d.pal, T = .48, x0 = w.x + sin(w.ry) * .1, z0 = w.z + cos(w.ry) * .1; F.spark(x0, .48, z0, { vx: (o.x - x0) / T, vz: (o.z - z0) / T, vy: (.42 - .48) / T + 2.5 * T, g: 5, life: T, s: .62, c: new THREE.Color('#ffffff') }); setTimeout(() => { if (!World._.S || o.in) return; Marks.puff(o.x, .40, o.z, 14, .8); if (!o.job && !o.go && (!o.do || o.do.st === 2 && o.do.k !== 'sit')) { o.ry = Math.atan2(w.x - o.x, w.z - o.z); start(o, 'hit', 2.1, { then: Math.random() < .55 ? () => start(o, 'scoop', 1.6, { then: () => { o.ry = Math.atan2(w.x - o.x, w.z - o.z); start(o, 'lob', 1.9, { pal: w }); } }) : () => start(o, 'laugh', 2.2) }); } }, T * 1000); }
     if (t >= d.T) { const f = d.then; if (f) { H.stop(w); f(); } else if (d.ax === d.x && d.az === d.z && G.roadOn(S(), tt(w.x), tt(w.z))) H.stop(w); else { d.st = 3; d.late = 0; F.folk.hold(w.i, w.item, w.itemC); } } return true;
   }
-  /* back to the road: first off the seat, then the way round the houses */
-  p.walk = w.step; p.wk = 1; if (d.st === 3) { if (F.goTo(w, d.ax, d.az, v, dt) || (d.late += dt) > 4) { let b = null; for (const k of F.net.tiles) { const [x, y] = k.split(',').map(Number), q = Math.hypot(x * 2 - 15 - w.x, y * 2 - 15 - w.z); if (!b || q < b[1]) b = [k, q, x * 2 - 15, y * 2 - 15]; } d.st = 4; d.late = 0; d.home = b && b[0]; d.way = b ? wayTo(w.x, w.z, b[2] + rnd(-.3, .3), b[3] + rnd(-.3, .3)) : null; } return true; }
-  if (!d.way || follow(w, d.way, v, dt) || (d.late += dt) > 30) { if (d.home) { w.a = w.b = d.home; w.t = 0; } H.stop(w); } return true;
+  /* back to the road: first off the seat, then the way round whatever stands there */
+  p.walk = w.step; p.wk = 1; if (d.st === 3) { if (F.goTo(w, d.ax, d.az, v, dt) || (d.late += dt) > 4) { d.st = 4; d.late = 0; d.way = F.way(w.x, w.z); } return true; }
+  if (!d.way || !d.way.length || F.follow(w, d.way, v, dt) || (d.late += dt) > 40) { const k = d.home || tt(w.x) + ',' + tt(w.z); if (F.net.next[k]) { w.a = w.b = k; w.t = 1; } else w.a = w.b = null; H.stop(w); } return true;
 };
-/* somebody who cannot get back to the road by walking straight on */
-H.home = w => { start(w, 'home', 0); w.do.st = 3; return true; };
-const wayTo = (x0, z0, x1, z1) => Math.hypot(x1 - x0, z1 - z0) < 1.3 ? [[x1, z1]] : window.Pets && Pets._ ? Pets._.route(x0, z0, x1, z1) : [[x1, z1]];
-function follow(w, way, v, dt) { const q = way[0]; if (!q) return true; const near = W().goTo(w, q[0], q[1], v, dt); W().push(w, .15); if (near || Math.hypot(w.x - q[0], w.z - q[1]) < (way.length > 1 ? .35 : .14)) way.shift(); return !way.length; }
+/* somebody is held up: round it to x, z on the road square k; or to the nearest road. False if there is no way */
+const walkOn = (w, l, k) => { if (!l) return false; start(w, 'home', 0); Object.assign(w.do, { st: 4, way: l, home: k }); return true; };
+H.round = (w, x, z, k) => walkOn(w, W().way(w.x, w.z, x, z), k);
+H.home = w => walkOn(w, W().way(w.x, w.z));
+const wayTo = (x0, z0, x1, z1) => W().way(x0, z0, x1, z1), follow = (w, l, v, dt) => W().follow(w, l, v, dt);
 /* the young ones: one runs, the other runs after it, and when it is caught they change places */
 function tag(w, d, dt, p) {
   const o = d.pal, F = W(); if (!o || o.in || !o.do || o.do.k !== 'tag' || d.t > d.T) { H.stop(w); if (o && o.do && o.do.k === 'tag') { H.stop(o); start(o, 'laugh', 2.4); start(w, 'laugh', 2.4); } return !!w.do; }
   const q = far(w, o); if (d.it && q < .34 && d.t > 1) { d.it = 0; o.do.it = 1; o.do.hold = .7; w.do.hold = 0; } if (d.hold > 0) { d.hold -= dt; Object.assign(p, H.pose('hit', .5, 3, d.o)); return true; }
   let a; if (d.it) a = Math.atan2(o.x - w.x, o.z - w.z); else { a = Math.atan2(w.x - o.x, w.z - o.z) + sin(d.t * 1.7 + w.i) * .7; for (let i = 0; i < 9; i++) { const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .45; if (open(w.x + sin(b) * .8, w.z + cos(b) * .8)) { a = b; break; } } }
-  const v = d.it ? 1.02 : clamp(1.25 - q * .22, .5, 1.05), x = w.x + sin(a), z = w.z + cos(a); w.ry += ang(a - w.ry) * Math.min(1, dt * 7); const nx = w.x + sin(w.ry) * v * dt, nz = w.z + cos(w.ry) * v * dt; if (open(nx, nz) || !open(w.x, w.z)) { w.x = nx; w.z = nz; w.step += v * dt / (Folk.STRIDE.run * w.size); } F.push(w, .13); void x; void z; p.walk = w.step; p.wk = 1; p.run = 1; if (d.it) { p.al = -1.3; p.ar = -1.3; p.el = .3; p.er = .3; } else p.turn = .5 * sin(d.t * 3); p.joy = fr(d.t * .3) > .5 ? 1 : 0; p.gape = .5; p.act = 'run'; return true;
+  const v = d.it ? 1.02 : clamp(1.25 - q * .22, .5, 1.05), x = w.x + sin(a), z = w.z + cos(a); w.ry += ang(a - w.ry) * Math.min(1, dt * 7); const nx = w.x + sin(w.ry) * v * dt, nz = w.z + cos(w.ry) * v * dt; if (open(nx, nz) || (!open(w.x, w.z) && ours(nx, nz))) { w.x = nx; w.z = nz; w.step += v * dt / (Folk.STRIDE.run * w.size); } F.push(w, .13); void x; void z; p.walk = w.step; p.wk = 1; p.run = 1; if (d.it) { p.al = -1.3; p.ar = -1.3; p.el = .3; p.er = .3; } else p.turn = .5 * sin(d.t * 3); p.joy = fr(d.t * .3) > .5 ? 1 : 0; p.gape = .5; p.act = 'run'; return true;
 }
 
 /* ---------- Two who talk ---------- */

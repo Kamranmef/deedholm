@@ -13,11 +13,13 @@ Each device keeps its own full copy and works without the internet. When two cop
 - **Sessions are never thrown away.** The journals are added together. If the same entry was changed twice, the later change stays.
 - **A running clock goes on,** even if the village was changed on another device meanwhile. A clock that was stopped anywhere does not come back.
 - **Subjects, companies and rest days** are added together.
+- **Flashcards and the steps of a project** are added together too. If the same one was changed twice, the later change stays. One that was removed leaves its number behind, so that it does not come back from a device that has not heard yet.
+- **The day of an exam, the savings jar and the share for tax** follow the later change.
 - **Buildings cannot be added together.** The village that was *changed* last stays. If both were changed at the same time, the other one goes to *Settings, Earlier versions*, and the player is told.
 
 Saving to the account is one single step for the server: look at what is there, and write only if nobody else has written since. Otherwise the second device joins the two first. Two tabs of one browser, or a tab and the installed app, listen to each other and do the same.
 
-`tools/check/devices.js` plays thousands of random histories of a phone, a computer and a tablet, and fails if a session, a clock, a subject or a building is missing at the end.
+`tools/check/devices.js` plays thousands of random histories of a phone, a computer and a tablet, and fails if a session, a clock, a subject or a building is missing at the end. `tools/check/gym.js` does the same in small for flashcards, steps, exams, the jar and the tax.
 
 Up to version 3.9 this was weaker. Looking and writing were two steps, the village that was *saved* more often won (and a running clock saves often), and a clock could vanish when another device had been busy.
 
@@ -33,6 +35,7 @@ Up to version 3.9 this was weaker. Looking and writing were two steps, the villa
 - The server's rules are tested twice: by our own small engine, which runs anywhere, and by Google's own emulator, which runs on GitHub ([.github/workflows/check.yml](.github/workflows/check.yml)).
 - The server's rules are published before the game that needs them.
 - Every village carries the number of its format. An old copy of the game that is still open somewhere cannot save over a village that a newer one has changed: it asks to be loaded again.
+- `tools/check/gym.js` checks the exercise library: every exercise has its muscles, its kit and its three steps, is measured the way the journal has always measured it, and has a villager who can show it. It works the calorie sums out again from the published formulas, and it damages flashcards, steps and scores and checks that they are put right.
 - The island became bigger in version 3.10. Every old building, road and square kept its place, because the new land was added around the old. Only harbours and mills that lost their water were moved to the new shore.
 
 ## How somebody might cheat or cause trouble
@@ -63,6 +66,12 @@ Closing the last five properly needs a server that plays the game itself, which 
 
 - Typed messages are off on the live site. Friends can only send ready-made lines. Age is what the player says it is, and a question like that is not proof. That is why the chat stays off and does not rely on it.
 - Names go through a word filter. It knows disguised spellings, but no filter knows everything. Players can report and block.
+
+## What never leaves the device
+
+Weight, height, age, sex and activity are only needed to estimate calories. They are kept in the browser of the device they were typed on (`Store.keep('body')`), and so are the name, address and bank details for an invoice. They are not part of the village, so they are not in the account, in a backup or in anything a friend can see. Signing out wipes them, and so does *Forget these details* in the form.
+
+Nobody under 18 is shown calories. Where the account says 13 to 17 the game does not ask at all, and where somebody types an age under 18 none of the five numbers is kept. The muscle map, the effort of each exercise and the steps for doing it stay for everybody. The formulas and where they come from are in the comments of `js/gym.js`.
 
 ## Slow phones
 
