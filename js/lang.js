@@ -24,24 +24,27 @@ const doc = root.document, store = (() => { try { return root.localStorage; } ca
 
 /* ---------- The languages ----------
    name: what the language calls itself. loc: how numbers and dates are written. rtl: written from right to left.
-   tag: what the page is marked with, if that is more than the two letters. live: players can choose it (its file is complete). */
+   tag: what the page is marked with, if that is more than the two letters. live: players can choose it (its file is complete).
+   cats: the ways it counts, if they are not one and other. Its file gives a form for each, in this order. They are written down
+   here because devices do not all know the same ones. */
 const list = o => Object.assign(Object.create(null), o); /* a plain list: asking it for "constructor" finds nothing */
 const ALL = list({
   en: { name: 'English', loc: 'en-GB', live: 1 },
   fa: { name: '\u0641\u0627\u0631\u0633\u06cc', loc: 'fa-IR-u-ca-gregory-nu-arabext', rtl: 1 },
-  ar: { name: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', loc: 'ar-u-ca-gregory-nu-latn', rtl: 1 },
+  ar: { name: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', loc: 'ar-u-ca-gregory-nu-latn', rtl: 1, cats: 'zero one two few many other' },
   fr: { name: 'Fran\u00e7ais', loc: 'fr-FR' },
   de: { name: 'Deutsch', loc: 'de-DE' },
   es: { name: 'Espa\u00f1ol', loc: 'es-ES' },
   tr: { name: 'T\u00fcrk\u00e7e', loc: 'tr-TR' },
-  ru: { name: '\u0420\u0443\u0441\u0441\u043a\u0438\u0439', loc: 'ru-RU' },
+  ru: { name: '\u0420\u0443\u0441\u0441\u043a\u0438\u0439', loc: 'ru-RU', cats: 'one few many other' },
   hi: { name: '\u0939\u093f\u0928\u094d\u0926\u0940', loc: 'hi-IN' },
-  zh: { name: '\u7b80\u4f53\u4e2d\u6587', loc: 'zh-CN', tag: 'zh-Hans' }
+  zh: { name: '\u7b80\u4f53\u4e2d\u6587', loc: 'zh-CN', tag: 'zh-Hans', cats: 'other' }
 });
 /* two made-up languages for testing: every sentence that was translated gets brackets and accents, so anything
    still plain on the screen was missed. xr is the same, written from right to left. Opened with ?lang=xx */
 const FAKE = list({ xx: { name: 'Pseudo', loc: 'en-GB' }, xr: { name: 'Pseudo RTL', loc: 'en-GB', rtl: 1 } });
 const KEY = 'deedholm.lang';
+for (const c in ALL) ALL[c].cats = ALL[c].cats || 'one other'; for (const c in FAKE) FAKE[c].cats = 'one other';
 /* names that stay as they are in every language */
 const SAME = new Set(['Deedholm']);
 
@@ -206,7 +209,6 @@ function Tx(s, ...v) { return tagged(s, v, ''); }
 /* the same word with two meanings: Tx.c('a set of lifts')`Set` and Tx.c('put in place')`Set` are looked up apart */
 Tx.c = ctx => (s, ...v) => tagged(s, v, ctx);
 /* counting: Tx.n(3, '{n} day', '{n} days'). More values go in as {0}, {1} */
-const CATS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 Tx.n = (n, one, other, ...v) => {
   let f = n === 1 ? one : other; const x = dict ? count(n) : NaN;
   if (dict) { if (fake) f = pseudo(f); else { const t = look(one + '|' + other); if (t != null) { const forms = String(t).split('|'), c = x === x ? CAT.indexOf(PR.select(x)) : -1; f = forms[c < 0 ? forms.length - 1 : Math.min(c, forms.length - 1)]; } } }
@@ -257,7 +259,7 @@ const Lang = {
   use(c, d) {
     code = c; meta = ALL[c] || FAKE[c] || ALL.en; fake = !!FAKE[c]; dict = fake ? new Map() : c === 'en' || !d ? null : d instanceof Map ? d : new Map(Object.entries(d));
     plans = new WeakMap(); ctxPlans = new Map(); words = new Map(); labels.clear(); back.clear(); missing.clear(); broken.clear();
-    NF = new Intl.NumberFormat(meta.loc, { useGrouping: false, maximumFractionDigits: 20 }); PR = new Intl.PluralRules(meta.loc.split('-u-')[0]); CAT = CATS.filter(c => PR.resolvedOptions().pluralCategories.includes(c)); formats.clear();
+    NF = new Intl.NumberFormat(meta.loc, { useGrouping: false, maximumFractionDigits: 20 }); PR = new Intl.PluralRules(meta.loc.split('-u-')[0]); CAT = meta.cats.split(' '); formats.clear();
     const parts = NF.formatToParts(1.5), d1 = parts.find(p => p.type === 'integer').value; DEC = (parts.find(p => p.type === 'decimal') || { value: '.' }).value; DIG = d1 === '1' ? null : Array.from({ length: 10 }, (x, i) => NF.format(i));
     /* where a thousand is written 1.000, text of that shape is a whole number the language has already written, and is left as it is */
     WHOLE = new Intl.NumberFormat(meta.loc).formatToParts(1234567).some(p => p.type === 'group' && p.value === '.') ? /^[+\-\u2212]?\d{1,3}(?:\.\d{3})+$/ : null;

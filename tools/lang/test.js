@@ -174,6 +174,15 @@ for (const c of ['constructor', 'toString', '__proto__', 'tlh']) { Lang.use(c); 
 /* the tools can see which tables were handed over, in English too */
 { Lang.use('en'); Lang.recorded = []; const t = { a: { name: 'House' } }; Lang.table(t, '*.name'); Lang.labels(['Reading']); is('tables are noted for the tools', Lang.recorded.map(r => r.kind + ' ' + (r.spec || '*')).join(', '), 'table *.name, labels *'); Lang.recorded = null; }
 
+/* how each language counts is written down with the language (cats), so that its file means the same on every device */
+for (const c in Lang.ALL) {
+  Lang.use(c, {}); const cats = (Lang.ALL[c].cats || '').split(' '), rules = new Intl.PluralRules(Lang.loc.split('-u-')[0]), used = new Set(); for (let i = 0; i <= 120; i++) used.add(rules.select(i)); used.add(rules.select(1.5));
+  is(`${c}: its ways of counting, in order`, cats.join(' '), ['zero', 'one', 'two', 'few', 'many', 'other'].filter(x => used.has(x)).join(' '));
+}
+{ const real = Intl.PluralRules; Intl.PluralRules = class { select(x) { return x === 1 ? 'one' : 'other'; } resolvedOptions() { return { pluralCategories: ['one', 'other'] }; } };
+  Lang.use('ru', { '{n} day|{n} days': '{n} день|{n} дня|{n} дней|{n} суток', 'You have {0} logs': [0, '{0} бревно', '{0} бревна', '{0} брёвен', '{0} брёвна'] });
+  is('a device that cannot count in Russian uses the form for everything else', Tx.n(5, '{n} day', '{n} days') + ' | ' + Tx`You have ${5} logs`, '5 суток | 5 брёвна'); Intl.PluralRules = real; }
+
 /* names that stay as they are in every language */
 Lang.use('fa', {}); is('the name of the game is never translated', Tx('Deedholm') + ' ' + Tx`<h1>Deedholm</h1>`, 'Deedholm <h1>Deedholm</h1>'); is('… nor written down as missing', Lang.missing.has('Deedholm'), false);
 Lang.use('xx'); is('… nor marked by the test language', Tx('Deedholm'), 'Deedholm');

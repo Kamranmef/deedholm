@@ -10,7 +10,7 @@ const clock = s => Tx`${Math.floor(s / 60)}:${two(Math.round(s) % 60)}`, km = m 
 /* a set, in words */
 X.setText = (t, r, kg) => t === 't' ? Tx`${r < 60 ? Tx`${r} s` : clock(r)}${kg ? Tx`, +${kg} kg` : ''}` : t === 'd' ? Tx`${km(r)} km` : t === 'b' ? Tx`${Tx.n(r, '{n} rep', '{n} reps')}${kg ? Tx`, +${kg} kg` : ''}` : kg ? Tx`${r} \u00d7 ${kg} kg` : Tx.n(r, '{n} rep', '{n} reps');
 X.exText = e => { const t = G.typeOf(e); return Tx`${esc(e.e)} ${Lang.join(e.s.map(([r, kg]) => t === 't' ? (r < 60 ? Tx`${r}s` : clock(r)) : t === 'd' ? Tx`${km(r)} km` : r + (kg ? Tx`${t === 'b' ? '+' : '\u00d7'}${kg}` : '')))}`; };
-X.valText = (t, v, bw) => t === 't' ? clock(v) : t === 'd' ? km(v) + ' km' : t === 'b' && !bw ? Tx.n(Math.round(v), '{n} rep', '{n} reps') : (Math.round(v * 2) / 2) + ' kg';
+X.valText = (t, v, bw) => t === 't' ? clock(v) : t === 'd' ? Tx`${km(v)} km` : t === 'b' && !bw ? Tx.n(Math.round(v), '{n} rep', '{n} reps') : Tx`${Math.round(v * 2) / 2} kg`;
 
 /* ---------- What is being filled in ---------- */
 const live = () => !(U.D && U.D.id), H = () => live() ? U.S.ses : U.D; let saveT = 0, pend = {}, more = '';

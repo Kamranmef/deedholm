@@ -103,6 +103,10 @@ to('a file the notes leave out', "toast('Only for the maker');", "toast('Only fo
 /* what a person has to decide */
 left('words that go nowhere known are reported', "const note = 'kept by the oil'; keep(note);", 'kept by the oil');
 left('a single word with a capital too', "const k = 'Barrage'; keep(k);", 'Barrage');
+left('a unit glued to a value that goes somewhere else', "X.far = v => v + ' km';", ' km');
+left('… also in a template', 'X.far = v => `${v} km`;', '\u00a7 km');
+left('… and in front of the value', "X.far = v => 'Level ' + v;", 'Level ');
+left('… but not when it is for the code', "el.className = 'fly ' + c; el.className = `actor ${s} in`; $('#a ' + s); k = 'news' + w; r = rng('sail' + t);", '');
 left('names for the code are not reported', "'use strict'; el.className = 'btn main'; el.addEventListener('click', f); $('#sheet .row'); ctx.font = '600 12px Menlo, monospace'; localStorage.getItem('deedholm.v1'); el.classList.add('lit up'); const k = 'brawn', u = 'sound/voices.js', c = '#14303a';", '');
 left('a plain sentence with a full stop is marked without asking', "const why = 'That name is taken.'; keep(why);", '');
 left('words with capitals but no full stop are asked about', "const chords = 'Cm Cm Ab7 G7 Fm Cm Ddim G7'; keep(chords);", 'Cm Cm Ab7 G7 Fm Cm Ddim G7');

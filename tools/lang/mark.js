@@ -46,6 +46,9 @@ const CODEY = /[{};=<>\\|_^~@]|\d(px|em|rem|ms|deg)\b|^[#.\[\/]|:\/\/|\.(js|css|
 const prose = t => { t = t.replace(/\u00a7/g, ' ').trim(); if (!t || CODEY.test(t) || SHADER.test(t)) return false; return /^[A-Z][a-z]{2,}[.!?\u2026:]?$/.test(t) || /\p{L}{2,} +\p{L}/u.test(t); };
 const sentence = t => { t = t.replace(/\u00a7/g, ' ').trim(); return prose(t) && /^["\u201c'(]?[A-Z]/.test(t) && /[.!?\u2026]["\u201d')]?$/.test(t); };
 
+/* one word next to a value, such as v + ' km' or `${v} km`: too short to tell by its looks, so a person is asked */
+const unit = (n, t, p) => n.type === 'TemplateLiteral' ? /^\u00a7 \p{L}+$|^\p{L}+ \u00a7$/u.test(t) : p.type === 'BinaryExpression' && p.operator === '+' && /^ \p{L}+ ?$|^\p{L}+ $/u.test(t);
+
 /* ---------- What the code does with a piece of text ---------- */
 const SHOW_FIELDS = new Set(['textContent', 'innerHTML', 'innerText', 'outerHTML', 'title', 'placeholder', 'alt', 'ariaLabel']);
 const SHOW_ATTRS = new Set(['aria-label', 'aria-description', 'title', 'placeholder', 'alt']);
@@ -285,7 +288,7 @@ function mark(src, file, notes) {
   /* ---------- What is left for a person ---------- */
   for (const n of all) {
     if (!(isText(n) || n.type === 'TemplateLiteral') || shown.has(n) || hidden.has(n) || inTable(n)) continue;
-    const t = text(n), p = parent.get(n); if (!prose(t) || no.has(t) || p.type === 'TaggedTemplateExpression' || forCode(n) || (p.type === 'Property' && p.key === n)) continue;
+    const t = text(n), p = parent.get(n); if (!(prose(t) || unit(n, t, p)) || no.has(t) || p.type === 'TaggedTemplateExpression' || forCode(n) || (p.type === 'Property' && p.key === n)) continue;
     if (p.type === 'CallExpression' && (isTx(bare(p.callee)) || isTxPart(bare(p.callee)))) continue;
     out.undecided.push({ line: line(n), text: t });
   }
