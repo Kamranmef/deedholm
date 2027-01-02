@@ -21,6 +21,12 @@ Saving to the account is one single step for the server: look at what is there, 
 
 Up to version 3.9 this was weaker. Looking and writing were two steps, the village that was *saved* more often won (and a running clock saves often), and a clock could vanish when another device had been busy.
 
+### The plan on two devices
+
+Every planned thing has its own id. When two devices changed the same thing, the later change stays, and ticks are joined day by day, so a tick made on the phone is not lost because the computer renamed the thing. Something crossed out stays crossed out. `tools/check/devices.js` plays this in 4000 histories.
+
+A plan never pays. A session started from the plan carries the id of the plan in the journal, and that is how it gets crossed off. Milestones are counted from the journal each time, so there is nothing extra to save or to lose.
+
 ## What happens when saving is interrupted
 
 - The device saves first and the account follows, so a lost connection loses nothing. Signing out warns when something has not been sent yet.

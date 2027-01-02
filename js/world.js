@@ -373,6 +373,8 @@ W.init = function (canvas, o) {
 /* ---------- Little portraits for the menus ---------- */
 const shots = {}; let TR, TS, TC, TL;
 /* draws any scene once, with proper colour, into a small canvas of its own */
+/* the village as it is on the screen now, for a postcard */
+W.snap = () => { if (!R || W.stage) return null; const was = R.getPixelRatio(), q = Math.max(was, Math.min(3, 1400 / Math.min(W0, H0))), px = glowMat.uniforms.px.value; R.setPixelRatio(q); glowMat.uniforms.px.value = px * q / was; R.render(scene, cam); const c = document.createElement('canvas'); c.width = R.domElement.width; c.height = R.domElement.height; c.getContext('2d').drawImage(R.domElement, 0, 0); R.setPixelRatio(was); glowMat.uniforms.px.value = px; R.render(scene, cam); return c; };
 W.still = function (scn, cm, w, h) { if (!R) return null; if (!TR) W.thumb('home', 1, 1); if (!TR) return null; const was = TR.outputEncoding; TR.outputEncoding = V.sRGBEncoding; TR.setSize(w, h, false); TR.setClearColor(0, 0); TR.render(scn, cm); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(TR.domElement, 0, 0); TR.outputEncoding = was; TR.setSize(168, 168, false); return c; };
 W.thumb = function (t, l, a) {
   const id = [t, l, a, season].join('_'); if (shots[id] !== undefined) return shots[id]; if (!ready) return ''; try {
