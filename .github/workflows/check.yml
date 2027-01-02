@@ -22,6 +22,8 @@ jobs:
         run: |
           node tools/lang/check-test.js
           node tools/lang/check.js
+      - name: Every sentence for players is marked for translation
+        run: node tools/lang/mark.js --check
       - name: Old villages still open, damaged ones too
         run: node tools/check/saves.js
       - name: A phone, a computer and a tablet with the same village

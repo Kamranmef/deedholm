@@ -74,7 +74,7 @@ const turn = (q, x, y, z) => q.setFromEuler(E1.set(x, y, z, 'YXZ')), basis = (m,
 const quat = (x, y, z) => turn(new V.Quaternion(), x, y, z), aimY = (q, x, y, z) => q.setFromUnitVectors(Y, a6.set(x, y, z).normalize()), sip = (t, T) => { const u = (t % T) / T; return ss(.12, .28, u) * (1 - ss(.50, .66, u)); };
 const WHITE = [1, 1, 1], BLUE = [.55, .85, 1], LILAC = [.72, .35, 1], MINT = [.35, 1, .7];
 CAST.burdock = {
-  name: 'Burdock', side: 'left', yaw: .12, tint: '#ffe0a0', tint2: '#bfe6ff', fur: 1, grin: 1.7, ground: '#8a7058', girth: [[-.6, 1.34, 1.14], [.1, 1.50, 1.28], [.9, 1.52, 1.30], [1.6, 1.38, 1.18], [2.2, 1.15, .98], [2.6, .7, .62]],
+  name: Tx('Burdock'), side: 'left', yaw: .12, tint: '#ffe0a0', tint2: '#bfe6ff', fur: 1, grin: 1.7, ground: '#8a7058', girth: [[-.6, 1.34, 1.14], [.1, 1.50, 1.28], [.9, 1.52, 1.30], [1.6, 1.38, 1.18], [2.2, 1.15, .98], [2.6, .7, .62]],
   hang: { mon: { both: false, k: 46, damp: 2.4, fall: 1.4, down: 1 }, tie: { both: false, k: 260, damp: 9, fall: 0 } }, props: ['book', 'cup'],
   hold: { book(i, p, q) { this.spot('chest', .02, 1.62, 1.98, p); q.copy(this.q[this.ix.chest]).multiply(quat(-.55 + sin(this.t * .9) * .02, 0, sin(this.t * .7) * .02)); }, cup(i, p, q) { this.palm('R', .74, .16, p); q.copy(this.q[this.ix.root]).multiply(quat(-.55 * this.sip, .25, 0)); } },
   live(w, t, age) { const g = this.wig, tw = Math.max(0, sin(t * .9)) ** 30; g.earL = [0, 0, .10 * sin(t * 1.3) + .30 * tw]; g.earR = [0, 0, -.10 * sin(t * 1.1 + 2) - .30 * Math.max(0, sin(t * .7 + 2)) ** 34]; const s = .5 + .5 * sin(t * 13), q = ss(.86, 1, sin(t * .8 + 1)); g.nose = [s * q * .10, 0, sin(t * 2) * .02]; const sad = clamp((w.bi[0] - w.bo[0]) * .5, 0, 1); g.earL[2] += .5 * sad; g.earR[2] -= .5 * sad; },
@@ -90,7 +90,7 @@ CAST.burdock = {
   }
 };
 CAST.wren = {
-  name: 'Wren', side: 'left', yaw: .12, curl: 1, tint: '#ffd791', tint2: '#9fe9ff', ground: '#8a6a52', girth: [[-.6, 1.50, 1.24], [.1, 1.44, 1.20], [.8, 1.22, 1.02], [1.3, 1.10, .92], [1.8, .96, .84], [2.2, .74, .62], [2.5, .45, .4]],
+  name: Tx('Wren'), side: 'left', yaw: .12, curl: 1, tint: '#ffd791', tint2: '#9fe9ff', ground: '#8a6a52', girth: [[-.6, 1.50, 1.24], [.1, 1.44, 1.20], [.8, 1.22, 1.02], [1.3, 1.10, .92], [1.8, .96, .84], [2.2, .74, .62], [2.5, .45, .4]],
   hang: { pf: { k: 120, damp: 5, fall: .05 }, bw: { both: false, k: 300, damp: 9, fall: 0 } }, props: ['towel', 'bottle', 'sack'],
   hold: { towel(i, p, q) { this.spot('chest', 0, 2.3, 0, p); q.copy(this.q[this.ix.chest]); }, bottle(i, p, q) { this.palm('R', .44, .24, p); const s = this.sip || 0; aimY(q, lerp(.05, -.42, s), lerp(1, -.10, s), lerp(.1, -.78, s)).premultiply(this.q[this.ix.root]); const F = this.D.face, m = this.spot('head', F.at[0], F.at[1] + F.mouth[0], F.at[2] + F.mouth[1] + .05); p.lerp(m.sub(a6.set(0, .72, 0).applyQuaternion(q)), ss(.45, .95, s)); }, sack(i, p, q) { this.spot('chest', 0, 1.06, 1.52, p); q.copy(this.q[this.ix.chest]).multiply(quat(.10 + sin(this.t * 1.1) * .02, 0, sin(this.t * .8) * .03)); } },
   poses: {
@@ -106,7 +106,7 @@ CAST.wren = {
   }
 };
 CAST.gorm = {
-  name: 'Gorm, chief of the Brambles', side: 'right', yaw: -.12, tint: '#ffa06a', tint2: '#c6ff8a', evil: '#5c2416', ground: '#6a4a3c', cam: [18.9, 3.25, 2.92], girth: [[-.6, 1.9, 1.64], [.2, 2.04, 1.76], [.9, 2.06, 1.80], [1.2, 2.16, 1.90], [1.7, 1.94, 1.70], [2.2, 1.52, 1.34], [2.6, 1.0, .9]],
+  name: Tx('Gorm, chief of the Brambles'), side: 'right', yaw: -.12, tint: '#ffa06a', tint2: '#c6ff8a', evil: '#5c2416', ground: '#6a4a3c', cam: [18.9, 3.25, 2.92], girth: [[-.6, 1.9, 1.64], [.2, 2.04, 1.76], [.9, 2.06, 1.80], [1.2, 2.16, 1.90], [1.7, 1.94, 1.70], [2.2, 1.52, 1.34], [2.6, 1.0, .9]],
   hang: { bd: { both: false, k: 90, damp: 4.5, fall: .35, clear: .20 }, ts: { k: 190, damp: 6, fall: .05 } }, props: ['club'],
   hold: { club(i, p, q, w) { this.palm('R', .40, .17, p); const c = this.P.club || [.3, 1, -.3]; aimY(q, c[0] + sin(this.t * 1.1) * .03, c[1], c[2] + (this.shake || 0)).premultiply(this.q[this.ix.chest]); } },
   poses: {
@@ -117,7 +117,7 @@ CAST.gorm = {
   }
 };
 CAST.grizel = {
-  name: 'Grizel Sloe', side: 'right', yaw: -.12, tint: '#c98bff', tint2: '#8affc0', evil: '#4b2170', glow: '#ffffff', sky: '#c9c4ee', ground: '#5a4a68', lidTilt: -.05, girth: [[-.6, 1.66, 1.3], [.2, 1.48, 1.18], [.9, 1.40, 1.14], [1.35, 1.46, 1.22], [1.9, 1.38, 1.14], [2.35, 1.0, .82], [2.7, .5, .4]],
+  name: Tx('Grizel Sloe'), side: 'right', yaw: -.12, tint: '#c98bff', tint2: '#8affc0', evil: '#4b2170', glow: '#ffffff', sky: '#c9c4ee', ground: '#5a4a68', lidTilt: -.05, girth: [[-.6, 1.66, 1.3], [.2, 1.48, 1.18], [.9, 1.40, 1.14], [1.35, 1.46, 1.22], [1.9, 1.38, 1.14], [2.35, 1.0, .82], [2.7, .5, .4]],
   hang: { hf: { k: 95, damp: 5.5, fall: .35, clear: .20, wind: .35 }, hb: { k: 80, damp: 5, fall: .3, clear: .14, wind: .4 }, slv: { k: 70, damp: 4.2, fall: 2.6, down: 1 } }, props: ['staff'], hold: { staff(i, p, q) { this.palm('R', .42, .17, p); aimY(q, .08 + sin(this.t * .9) * .02, 1, .04).premultiply(this.q[this.ix.root]); } },
   live(w, t) { const g = this.wig, tw = Math.max(0, sin(t * .8)) ** 30; g.earL = [0, 0, -.16 * tw + .03 * sin(t * 1.7)]; g.earR = [0, 0, .16 * Math.max(0, sin(t * .63 + 2)) ** 30 - .03 * sin(t * 1.5)]; },
   poses: {
