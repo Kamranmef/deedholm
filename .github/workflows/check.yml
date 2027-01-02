@@ -11,7 +11,9 @@ jobs:
       - name: Every script can be read
         run: for f in js/*.js sw.js tools/*.js tools/*/*.js; do node --check "$f" || exit 1; done
       - name: Mistakes that can be seen without running it
-        run: npx --yes eslint@8 --no-eslintrc -c tools/check/eslint.json js tools/check/*.js tools/rules/*.js
+        run: npx --yes eslint@8 --no-eslintrc -c tools/check/eslint.json js tools/check/*.js tools/rules/*.js tools/lang/*.js
+      - name: The language engine keeps its promises
+        run: node tools/lang/test.js
       - name: Old villages still open, damaged ones too
         run: node tools/check/saves.js
       - name: A phone, a computer and a tablet with the same village

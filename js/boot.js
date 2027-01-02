@@ -8,5 +8,6 @@ function rescue(e) {
   let l = []; try { l = Store.copies().slice().reverse(); } catch (x) { } for (const c of l) add('button', `Go back to ${new Date(c.t).toLocaleString()} (${+c.b || 0} buildings)`, async () => { const v = await Store.reopen(c.t); if (!v) return; localStorage.setItem(KEY, JSON.stringify(v)); location.reload(); });
   add('button', 'Download the broken copy', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([localStorage.getItem(KEY) || ''], { type: 'application/json' })); a.download = 'deedholm-broken.json'; a.click(); }); add('button', 'Try again', () => location.reload()); let sure = false; const z = add('button', 'Start a new village', () => { if (!sure) { sure = true; z.textContent = 'Really start again? This removes the broken village from this device'; return; } localStorage.removeItem(KEY); location.reload(); }); document.body.append(box);
 }
-try { const p = UI.boot(); if (p && p.catch) p.catch(rescue); } catch (e) { rescue(e); }
+/* the very first start asks which language, and nothing else happens until there is an answer */
+Lang.ask().then(() => { try { const p = UI.boot(); if (p && p.catch) p.catch(rescue); } catch (e) { rescue(e); } });
 })();

@@ -1,0 +1,9 @@
+/* Languages. The first question of all: which language? It looks like the screen the game starts with.
+   The names are written with the letters the device already has, so that no font is fetched just to ask. */
+#langAsk{position:fixed;inset:0;z-index:95;display:grid;place-content:center;justify-items:center;gap:10px;overflow:auto;padding:calc(24px + var(--st)) 20px calc(24px + var(--sb));text-align:center;background:#14303a;color:#fff}
+#langAsk h1{font-size:64px;color:#ffd15c}
+#langAsk p{margin-bottom:12px;color:#cfe0dd}
+#langAsk .langs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(360px,100%)}
+#langAsk button{min-height:54px;padding:8px 12px;border-radius:16px;background:#1f4552;color:#fff;font:600 18px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;transition:background .15s}
+#langAsk button:hover{background:#2a5767}
+#langAsk button.on{background:#ffd15c;color:#14303a}
