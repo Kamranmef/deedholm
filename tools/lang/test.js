@@ -109,9 +109,59 @@ Lang.use('fa', { 'House': 'خانه', 'A home for two.': 'خانه‌ای برا
   is('English small letters', Lang.low('Wood'), 'wood');
   Lang.use('de', {}); is('German keeps its capital letters', Lang.low('Holz'), 'Holz'); is('reading a German decimal', Lang.read('12,5'), 12.5);
   Lang.use('tr', {}); is('Turkish small letters', Lang.low('IŞIK'), 'ışık');
+  /* a name that stays English inside the village is put into the language first, then into small letters */
+  Lang.use('fr', { 'Bench press': 'Développé couché' }); Lang.labels(['Bench press']); is('a saved name inside a French sentence', Lang.low('Bench press'), 'développé couché'); is('a name that is not a saved one', Lang.low('Mon Sujet'), 'mon sujet');
+  Lang.use('fa', { 'Bench press': 'پرس سینه' }); Lang.labels(['Bench press']); is('a saved name inside a Persian sentence', Lang.low('Bench press'), 'پرس سینه');
+  Lang.use('en'); Lang.labels(['Bench press']); is('a saved name inside an English sentence', Lang.low('Bench press'), 'bench press');
   Lang.use('fr', {}); is('a French list', Lang.join(['a', 'b', 'c'], 'and'), 'a, b et c'); is('a French list without and', Lang.join(['a', 'b', 'c']), 'a, b, c');
   Lang.use('fa', {}); is('a Persian list without and', Lang.join(['a', 'b']), 'a، b');
   Lang.use('ar', {}); is('Arabic uses western digits', Lang.digits('12:30') + ' ' + Lang.date(d, { day: 'numeric', month: 'long' }), '12:30 2 يناير'); is('Arabic reads right to left', Lang.dir, 'rtl'); }
+
+/* a count that arrives as text: English writes it as it came, as the game always did; a language reads it as the number it is */
+Lang.use('en'); is('English: a count that arrives as text', Tx.n('3', '{n} day', '{n} days') + ', ' + Tx.n('1', '{n} day', '{n} days'), '3 days, 1 days');
+Lang.use('fa', { '{n} day|{n} days': '{n} روز|{n} روز' }); is('a count that arrives as text is still a number', Tx.n('3', '{n} day', '{n} days'), '۳ روز');
+Lang.use('ru', { '{n} day|{n} days': '{n} день|{n} дня|{n} дней|{n} дня' }); is('… and it picks its form as a number does', Tx.n('21', '{n} day', '{n} days') + ', ' + Tx.n('5', '{n} day', '{n} days'), '21 день, 5 дней');
+
+/* a count inside an ordinary sentence: the pack gives a form for each way the language counts, and says which value does the counting */
+Lang.use('ru', { 'You have {0} logs': [0, 'У вас {0} бревно', 'У вас {0} бревна', 'У вас {0} брёвен', 'У вас {0} бревна'], '{0} of {1} crews': [1, '{0} из {1} (one)', '{0} из {1} (few)', '{0} из {1} (many)', '{0} из {1} (other)'], 'Take {0}': [0, 'Взять {0}'], 'You have {0} logs.': [0, 'У вас {0} бревно.', 'У вас {0} бревна.', 'У вас {0} брёвен.', 'У вас {0} бревна.'], 'Take {0} now': [0, 'Взять {0} штуку', 'Взять {0} штуки', 'Взять {0} штук', 'Взять {0} штуки'], 'Short {0}': [0, 'раз {0}', 'много {0}'], 'Lost {0}': [0, 'нет {7}'], 'Whose {0}': [3, 'чей {0}'] });
+{ const have = x => Tx`You have ${x} logs`, both = (x, y) => Tx`<p>You have <b>${x}</b> logs. <button>Take ${y} now</button></p>`;
+  is('Russian: a sentence with a count in it', [1, 2, 5, 21, 1.5].map(have).join(' | '), 'У вас 1 бревно | У вас 2 бревна | У вас 5 брёвен | У вас 21 бревно | У вас 1,5 бревна');
+  is('… the same line again with other counts', [5, 1].map(have).join(' | '), 'У вас 5 брёвен | У вас 1 бревно');
+  is('… a count that arrives as text', have('22') + ' | ' + have(Lang.num(1235)), 'У вас 22 бревна | У вас ' + Lang.num(1235) + ' брёвен');
+  is('… a decimal written the English way counts as the decimal it is', have('1.5') + ' | ' + have('2.5'), 'У вас 1,5 бревна | У вас 2,5 бревна');
+  is('… a value that is no number takes the last form', have('12k') + ' | ' + have('many'), 'У вас 12k бревна | У вас many бревна');
+  is('… the pack says which value counts', Tx`${5} of ${3} crews` + ' | ' + Tx`${5} of ${21} crews`, '5 из 3 (few) | 5 из 21 (one)');
+  is('… one form serves every count', Tx`Take ${1}` + ' ' + Tx`Take ${5}`, 'Взять 1 Взять 5');
+  is('… too few forms: the last one', Tx`Short ${1}` + ' ' + Tx`Short ${5}`, 'раз 1 много 5');
+  is('… in HTML, each stretch counts by itself', both(1, 5) + both(5, 1), '<p>У вас <b>1</b> бревно. <button>Взять 5 штук</button></p><p>У вас <b>5</b> брёвен. <button>Взять 1 штуку</button></p>');
+  const said = quiet(() => is('… a form that asks for a value that is not there falls back to English', Tx`Lost ${2}`, 'Lost 2')); is('… and is written down, once', Lang.broken.has('Lost {0}') + ' ' + said, 'true 1');
+  quiet(() => is('… a pack that names a value that is not there uses the last form', Tx`Whose ${2}`, 'чей 2')); }
+Lang.use('ar', { 'You have {0} logs': [0, 'ليس لديك جذوع', 'لديك جذع واحد', 'لديك جذعان', 'لديك {0} جذوع', 'لديك {0} جذعًا', 'لديك {0} جذع'] });
+is('Arabic: six ways to count, and some need no number', [0, 1, 2, 3, 11, 100].map(x => Tx`You have ${x} logs`).join(' | '), 'ليس لديك جذوع | لديك جذع واحد | لديك جذعان | لديك 3 جذوع | لديك 11 جذعًا | لديك 100 جذع');
+is('… and a count written with a sign between its thousands', Tx`You have ${Lang.num(1235)} logs`, 'لديك 1,235 جذعًا');
+Lang.use('de', { 'You have {0} logs': [0, 'Du hast {0} Stamm', 'Du hast {0} St\u00e4mme'] }); is('German: a thousand is written 1.000, and is not one', Tx`You have ${Lang.num(1000)} logs` + ' | ' + Tx`You have ${'1,5'} logs` + ' | ' + Tx`You have ${1} logs`, 'Du hast 1.000 St\u00e4mme | Du hast 1,5 St\u00e4mme | Du hast 1 Stamm');
+Lang.use('fa', { 'You have {0} logs': [0, '{0} کنده داری'] }); is('Persian: one form, the digits of the language', Tx`You have ${12} logs`, '۱۲ کنده داری');
+Lang.use('en'); is('English is not touched by any of this', Tx`You have ${1} logs`, 'You have 1 logs');
+
+/* a number that comes as text: written the English way (1.5) it gets the decimal sign of the language; already written by the language (1.000 is a thousand in German) it is left alone */
+Lang.use('de', { 'Level {0}': 'Stufe {0}' });
+is('German: a decimal written the English way gets its comma', Tx`Level ${'1.5'}` + ' ' + Tx`Level ${(2).toFixed(2)}` + ' ' + Tx`Level ${'12.3456'}`, 'Stufe 1,5 Stufe 2,00 Stufe 12,3456');
+is('… a number the language has already written is left as it is', [1000, 1234567, 1234.5, 999, -5000].map(x => Tx`Level ${Lang.num(x)}`).join(' '), 'Stufe 1.000 Stufe 1.234.567 Stufe 1.234,5 Stufe 999 Stufe -5.000');
+Lang.use('tr', { 'Level {0}': 'Seviye {0}' }); is('Turkish writes a thousand the same way', Tx`Level ${Lang.num(25000)}` + ' ' + Tx`Level ${'2.5'}`, 'Seviye 25.000 Seviye 2,5');
+Lang.use('fr', { 'Level {0}': 'Niveau {0}' }); is('French: its own thousands stay, an English decimal gets the comma', Tx`Level ${Lang.num(25000)}` + ' ' + Tx`Level ${'2.5'}`, 'Niveau ' + Lang.num(25000) + ' Niveau 2,5');
+Lang.use('fa', { 'Level {0}': 'سطح {0}' }); is('Persian: a number it has already written stays', Tx`Level ${Lang.num(25000)}`, 'سطح ۲۵٬۰۰۰');
+
+/* the comma between two values, where no word stands: each language has its own */
+Lang.use('fa', {}); is('a comma between two values is the comma of the language', Tx`${'A'}, ${'B'}`, 'A\u060c B');
+is('… in HTML too', Tx`<p>${'A'}, ${'B'}</p>`, '<p>A\u060c B</p>');
+is('… but never inside a tag', Tx`<p data-x="1, 2" title="${'A'}, ${'B'}"><i class="a, b"></i>${'A'}, ${'B'}</p>`, '<p data-x="1, 2" title="A\u060c B"><i class="a, b"></i>A\u060c B</p>');
+is('… and an English sentence that is not in the pack keeps its own', Tx`Hello, ${'B'}` + Tx`<p>Hello, ${'B'}</p>`, 'Hello, B<p>Hello, B</p>');
+Lang.use('zh', {}); is('Chinese has a comma of its own', Tx`${'A'}, ${'B'}`, 'A\uff0cB');
+Lang.use('ru', {}); is('a language that writes the comma as English does leaves it', Tx`${'A'}, ${'B'}` + Tx`<p>${'A'}, ${'B'}</p>`, 'A, B<p>A, B</p>');
+
+/* the 1st, the 2nd: only English hangs letters on the number */
+Lang.use('en'); is('English: the 1st, the 2nd, the 3rd', [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 28, 30, 31, 101, 111].map(x => Lang.nth(x)).join(' '), '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 28th 30th 31st 101st 111th');
+Lang.use('fa', {}); is('another language gets the number alone, in its digits', Lang.nth(31), '۳۱');
 
 /* the list of languages */
 is('ten languages are known', Object.keys(Lang.ALL).join(' '), 'en fa ar fr de es tr ru hi zh');

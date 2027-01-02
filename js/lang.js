@@ -45,7 +45,7 @@ const KEY = 'deedholm.lang';
 /* names that stay as they are in every language */
 const SAME = new Set(['Deedholm']);
 
-let code = 'en', meta = ALL.en, dict = null, fake = false, NF = null, DEC = '.', DIG = null, PR = null, CAT = [];
+let code = 'en', meta = ALL.en, dict = null, fake = false, NF = null, DEC = '.', DIG = null, PR = null, CAT = [], WHOLE = null;
 let plans = new WeakMap(), ctxPlans = new Map(), words = new Map();
 const labels = new Map(), back = new Map(), missing = new Map(), broken = new Map(), formats = new Map();
 
@@ -63,7 +63,7 @@ function look(key, ctx) {
 /* ---------- Taking a template apart ----------
    The fixed pieces of a template are joined with a mark where each value goes. What comes out is the same text in
    the other language, with the same marks. */
-const HOLE = /\uE000(\d+)\uE001/g, HTMLISH = /<[a-zA-Z\/!]/, ENTITY = /&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);/g, LETTER = /\p{L}/u;
+const HOLE = /\uE000(\d+)\uE001/g, HOLE1 = /\uE000(\d+)\uE001/, HTMLISH = /<[a-zA-Z\/!]/, ENTITY = /&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);/g, LETTER = /\p{L}/u;
 const hasWord = s => LETTER.test(s.replace(ENTITY, ''));
 const INLINE = new Set('a abbr b bdi bdo big cite code del dfn em i ins kbd mark q s samp small span strong sub sup time u var'.split(' '));
 const THING = new Set(['img', 'input', 'wbr']), EMPTY = new Set('br hr img input wbr col area base link meta source track embed param'.split(' ')), SHUT = new Set(['script', 'style', 'textarea']);
@@ -83,14 +83,23 @@ function fill(t, ph, tags, safe) {
   });
   return bad || open.length || used.size !== tags.length ? null : s;
 }
+/* a sentence with a count in it can have a form for each way the language counts: [which value counts, form, form, ...],
+   in the order zero, one, two, few, many, other, leaving out the ones the language does not have. One form alone serves
+   every count. cat says how a value of the template counts, or -1 if it is no number: then the last form is used */
+function form(t, ph, by, cat) {
+  if (!Array.isArray(t)) return t;
+  const n = t.length - 1, m = HOLE1.exec(ph[t[0]] || ''); let i = n;
+  if (m && n > 1) { by.add(+m[1]); const c = cat ? cat(+m[1]) : -1; if (c >= 0) i = Math.min(c + 1, n); }
+  return t[i];
+}
 const oops = (key, t) => { if (!broken.has(key)) { broken.set(key, t); root.console && console.warn('Lang: this translation does not fit its sentence:', key, '\u2192', t); } };
 
 /* text without tags: one sentence */
-function flat(src, ctx, text) {
+function flat(src, ctx, text, by, cat) {
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(src), ph = []; let h; HOLE.lastIndex = 0; while ((h = HOLE.exec(src))) text.add(+h[1]);
-  if (!hasWord(m[2])) return src;
+  if (!hasWord(m[2])) return comma(src);
   const key = m[2].replace(HOLE, x => '{' + (ph.push(x) - 1) + '}'), t = look(key, ctx); if (t == null) return src;
-  const out = fill(t, ph, []); if (out == null) { oops(key, t); return src; } return m[1] + out + m[3];
+  const out = fill(form(t, ph, by, cat), ph, []); if (out == null) { oops(key, t); return src; } return m[1] + out + m[3];
 }
 
 /* HTML: cut into tags and text */
@@ -114,17 +123,17 @@ function tokens(src, text) {
   }
   flush(); return out;
 }
-function html(src, ctx, text) {
+function html(src, ctx, text, by, cat) {
   const T = tokens(src, text), wordy = n => n.k === 'text' ? hasWord(T[n.a].s) : n.k === 'el' && n.kids.some(wordy), holey = n => { for (let i = n.a; i <= n.b; i++) if (T[i].k === 'hole') return true; return false; };
   const blank = n => n.k === 'text' ? !T[n.a].s.trim() : !wordy(n) && !holey(n), slice = (a, b) => { let s = ''; for (let i = a; i <= b; i++) s += T[i].s; return s; };
   /* words inside a tag: placeholder, aria-label, title, alt */
-  for (const t of T) if (t.k === 'tag' && !t.close) t.s = t.s.replace(ATTR, (m, pre, dq, sq) => { const v = dq !== undefined ? dq : sq, q = dq !== undefined ? '"' : "'", o = flat(v, ctx, text); return o === v ? m : pre + q + (q === '"' ? o.replace(/"/g, '&quot;') : o.replace(/'/g, '&#39;')) + q; });
+  for (const t of T) if (t.k === 'tag' && !t.close) t.s = t.s.replace(ATTR, (m, pre, dq, sq) => { const v = dq !== undefined ? dq : sq, q = dq !== undefined ? '"' : "'", o = flat(v, ctx, text, by, cat); return o === v ? m : pre + q + (q === '"' ? o.replace(/"/g, '&quot;') : o.replace(/'/g, '&#39;')) + q; });
   /* a drawing with no words in it counts as one thing */
   for (let i = 0; i < T.length; i++) if (T[i].k === 'tag' && T[i].name === 'svg' && !T[i].close && !T[i].self) { let d = 1, j = i + 1, w = false; for (; j < T.length && d; j++) { const t = T[j]; if (t.k === 'tag' && t.name === 'svg') d += t.close ? -1 : t.self ? 0 : 1; else if (t.k === 'text' && hasWord(t.s)) w = true; } if (!d && !w) { T.splice(i, j - i, { k: 'thing', s: slice(i, j - 1) }); } }
   const said = mid => {
     const ph = [], tags = [], ser = n => { if (n.k === 'text') return T[n.a].s.replace(/\s+/g, ' '); if (n.k === 'el' && wordy(n)) { const j = tags.push([T[n.a].s, T[n.b].s]) - 1; return '<' + j + '>' + n.kids.map(ser).join('') + '</' + j + '>'; } return '{' + (ph.push(slice(n.a, n.b)) - 1) + '}'; };
-    const raw = mid.map(ser).join(''), key = raw.trim(), a = mid[0].a, b = mid[mid.length - 1].b;
-    const t = look(key, ctx); if (t == null) return; const out = fill(t, ph, tags, true); if (out == null) return oops(key, t);
+    const raw = mid.map(ser).join(''), key = raw.trim(), a = mid[0].a, b = mid[mid.length - 1].b; for (let i = a; i <= b; i++) T[i].said = true;
+    const t = look(key, ctx); if (t == null) return; const out = fill(form(t, ph, by, cat), ph, tags, true); if (out == null) return oops(key, t);
     const first = mid[0].k === 'text' ? /^\s*/.exec(T[a].s)[0] : '', last = mid[mid.length - 1].k === 'text' ? /\s*$/.exec(T[b].s)[0] : '';
     T[a].s = first + out + last; for (let i = a + 1; i <= b; i++) T[i].s = '';
   };
@@ -147,11 +156,12 @@ function html(src, ctx, text) {
     if (t && t.k === 'tag' && THING.has(t.name)) t.k = 'thing';
     if (wall) { stretch(from, i); from = i + 1; }
   }
+  if (meta.sep) for (const t of T) if (t.k === 'text' && !t.said) t.s = comma(t.s); /* what stands between two values, with no word near it */
   return T.map(t => t.s).join('');
 }
-function compile(src, ctx) {
-  const text = new Set(), out = HTMLISH.test(src) ? html(src, ctx, text) : flat(src, ctx, text), parts = []; let last = 0, m; HOLE.lastIndex = 0;
-  while ((m = HOLE.exec(out))) { parts.push(out.slice(last, m.index), +m[1]); last = m.index + m[0].length; } parts.push(out.slice(last)); return { parts, text };
+function compile(src, ctx, cat) {
+  const text = new Set(), by = new Set(), out = HTMLISH.test(src) ? html(src, ctx, text, by, cat) : flat(src, ctx, text, by, cat), parts = []; let last = 0, m; HOLE.lastIndex = 0;
+  while ((m = HOLE.exec(out))) { parts.push(out.slice(last, m.index), +m[1]); last = m.index + m[0].length; } parts.push(out.slice(last)); return { parts, text, by: [...by] };
 }
 const joined = s => { let o = s[0]; for (let i = 1; i < s.length; i++) o += '\uE000' + (i - 1) + '\uE001' + s[i]; return o; };
 
@@ -161,10 +171,21 @@ const local = s => s.replace(/[\d.]/g, c => c === '.' ? DEC : DIG ? DIG[c] : c);
 /* a value that stands in running text: numbers get the language's digits, and a word that is kept in English inside is shown in the language */
 function hole(x) {
   if (typeof x === 'number') return NF.format(x + 0); if (typeof x !== 'string') return String(x);
-  const l = labels.get(x); if (l !== undefined) return l; if (!DIG && DEC === '.') return x;
+  const l = labels.get(x); if (l !== undefined) return l; if ((!DIG && DEC === '.') || (WHOLE && WHOLE.test(x))) return x;
   return NUMERIC.test(x) ? local(x) : DIG && COUNTED.test(x) ? Lang.digits(x) : x; /* 1.5 and 50% are numbers. 12:30 and 3/5 only change their digits. Anything with a letter in it is left alone */
 }
+const comma = s => meta.sep ? s.replace(/, /g, meta.sep) : s;
 const FOREIGN = /[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\uff10-\uff19]/g, ascii = s => String(s).replace(FOREIGN, c => { const n = c.charCodeAt(0); return String(n - (n < 0x66a ? 0x660 : n < 0x6fa ? 0x6f0 : n < 0x970 ? 0x966 : 0xff10)); }).replace(/[\u066b\uff0e]/g, '.').replace(/[\u066c\u060c]/g, ',');
+
+/* the number a value stands for, however it is written: 12, '12', '1,234', '۱٬۲۳۴', '1.234' in German. NaN if it is none */
+const PLAIN = /^[+-]?\d+(\.\d+)?$/;
+const count = x => {
+  if (typeof x === 'number') return x; if (typeof x !== 'string') return NaN; let t = ascii(x).replace(/[\s'\u2019]/g, '').replace(/\u2212/g, '-');
+  if (PLAIN.test(t) && !(WHOLE && WHOLE.test(t))) return +t; /* written the English way, as hole() reads it too */
+  t = t.replace(DEC === ',' ? /\./g : /,/g, '').replace(',', '.'); return PLAIN.test(t) ? +t : NaN;
+};
+/* which of the language's ways of counting a value takes: its place in CAT, or -1 */
+const catOf = x => { const n = count(x); return n === n ? CAT.indexOf(PR.select(n)) : -1; };
 
 /* ---------- Tx ---------- */
 const plain = (s, v) => { let o = s[0]; for (let i = 0; i < v.length; i++) o += String(v[i]) + s[i + 1]; return o; };
@@ -175,7 +196,11 @@ function tagged(s, v, ctx) {
   if (!s || !s.raw) return s;
   if (!dict) return plain(s, v);
   let cache = plans; if (ctx) { cache = ctxPlans.get(ctx); if (!cache) ctxPlans.set(ctx, cache = new WeakMap()); }
-  let p = cache.get(s); if (!p) cache.set(s, p = compile(joined(s), ctx)); return run(p, v);
+  const cat = i => catOf(v[i]); let p = cache.get(s);
+  if (!p) { p = compile(joined(s), ctx, cat); if (p.by.length) p = { by: p.by, ways: new Map([[p.by.map(cat).join(), p]]) }; cache.set(s, p); }
+  /* a sentence with a count in it has one plan for each way its counts fall */
+  if (p.ways) { const k = p.by.map(cat).join(); let q = p.ways.get(k); if (!q) p.ways.set(k, q = compile(joined(s), ctx, cat)); p = q; }
+  return run(p, v);
 }
 function Tx(s, ...v) { return tagged(s, v, ''); }
 /* the same word with two meanings: Tx.c('a set of lifts')`Set` and Tx.c('put in place')`Set` are looked up apart */
@@ -183,9 +208,9 @@ Tx.c = ctx => (s, ...v) => tagged(s, v, ctx);
 /* counting: Tx.n(3, '{n} day', '{n} days'). More values go in as {0}, {1} */
 const CATS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 Tx.n = (n, one, other, ...v) => {
-  let f = n === 1 ? one : other;
-  if (dict) { if (fake) f = pseudo(f); else { const t = look(one + '|' + other); if (t != null) { const forms = t.split('|'); f = forms[Math.min(Math.max(0, CAT.indexOf(PR.select(n))), forms.length - 1)]; } } }
-  return f.replace(/\{(n|\d+)\}/g, (m, k) => k === 'n' ? (dict ? NF.format(n + 0) : String(n)) : dict ? hole(v[+k]) : String(v[+k]));
+  let f = n === 1 ? one : other; const x = dict ? count(n) : NaN;
+  if (dict) { if (fake) f = pseudo(f); else { const t = look(one + '|' + other); if (t != null) { const forms = String(t).split('|'), c = x === x ? CAT.indexOf(PR.select(x)) : -1; f = forms[c < 0 ? forms.length - 1 : Math.min(c, forms.length - 1)]; } } }
+  return f.replace(/\{(n|\d+)\}/g, (m, k) => k === 'n' ? (x === x ? NF.format(x + 0) : String(n)) : dict ? hole(v[+k]) : String(v[+k]));
 };
 
 /* ---------- Tables ----------
@@ -224,23 +249,27 @@ const Lang = {
   read: s => { const t = ascii(s).trim().replace(/\s/g, ''); return /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN; },
   /* a list in a sentence. Lang.join(['a', 'b', 'c'], 'and') is "a and b and c" in English, as before */
   join(a, and) { a = a.filter(x => x !== '' && x != null); if (!dict) return a.join(and ? ' ' + and + ' ' : ', '); if (and && Intl.ListFormat) return new Intl.ListFormat(meta.loc, { type: and === 'or' ? 'disjunction' : 'conjunction' }).format(a.map(String)); return a.join(meta.comma || ', '); },
-  /* a name inside a sentence: small letters, where the language writes it so */
-  low: s => meta.keepCase ? String(s) : String(s).toLocaleLowerCase(meta.loc.split('-u-')[0]),
+  /* the 31st: English hangs letters on the number. Another language gets the number, and says the rest in its sentence */
+  nth: n => { if (dict) return NF.format(n + 0); const a = n % 100, b = n % 10; return n + (a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'); },
+  /* a name inside a sentence: small letters, where the language writes it so. A name that stays English inside the village is put into the language first */
+  low: s => { const t = labels.has(s) ? labels.get(s) : String(s); return meta.keepCase ? t : t.toLocaleLowerCase(meta.loc.split('-u-')[0]); },
   /* for the tools, and for trying a language out: Lang.use('fa', {...}) */
   use(c, d) {
     code = c; meta = ALL[c] || FAKE[c] || ALL.en; fake = !!FAKE[c]; dict = fake ? new Map() : c === 'en' || !d ? null : d instanceof Map ? d : new Map(Object.entries(d));
     plans = new WeakMap(); ctxPlans = new Map(); words = new Map(); labels.clear(); back.clear(); missing.clear(); broken.clear();
     NF = new Intl.NumberFormat(meta.loc, { useGrouping: false, maximumFractionDigits: 20 }); PR = new Intl.PluralRules(meta.loc.split('-u-')[0]); CAT = CATS.filter(c => PR.resolvedOptions().pluralCategories.includes(c)); formats.clear();
     const parts = NF.formatToParts(1.5), d1 = parts.find(p => p.type === 'integer').value; DEC = (parts.find(p => p.type === 'decimal') || { value: '.' }).value; DIG = d1 === '1' ? null : Array.from({ length: 10 }, (x, i) => NF.format(i));
+    /* where a thousand is written 1.000, text of that shape is a whole number the language has already written, and is left as it is */
+    WHOLE = new Intl.NumberFormat(meta.loc).formatToParts(1234567).some(p => p.type === 'group' && p.value === '.') ? /^[+\-\u2212]?\d{1,3}(?:\.\d{3})+$/ : null;
     return Lang;
   },
   /* used by the files in lang/ */
   pack(c, d) { Lang.packs[c] = d; if (c !== want) return; Lang.use(c, d); page(); },
   /* the pieces, for the tools */
-  _: { compile, joined, hasWord, tokens }
+  _: { compile, joined, hasWord, tokens, each }
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-ALL.fa.comma = ALL.ar.comma = '\u060c '; ALL.zh.comma = '\u3001'; ALL.de.keepCase = ALL.fa.keepCase = ALL.ar.keepCase = ALL.hi.keepCase = ALL.zh.keepCase = 1;
+ALL.fa.comma = ALL.ar.comma = ALL.fa.sep = ALL.ar.sep = '\u060c '; ALL.zh.comma = '\u3001'; ALL.zh.sep = '\uff0c'; ALL.de.keepCase = ALL.fa.keepCase = ALL.ar.keepCase = ALL.hi.keepCase = ALL.zh.keepCase = 1;
 Lang.use('en');
 
 /* ---------- In the browser ---------- */
