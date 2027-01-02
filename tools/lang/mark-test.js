@@ -3,7 +3,7 @@
 const { mark } = require('./mark.js');
 let n = 0, bad = 0;
 const is = (what, got, want) => { n++; if (got === want) return; bad++; console.log('WRONG  ' + what + '\n       got   ' + JSON.stringify(got) + '\n       want  ' + JSON.stringify(want)); };
-const NOTES = { shows: { toast: [0, 2], modal: [0] }, gives: { 'gives.js': ['hello'] }, parts: { 'parts.js': { LIST: ['*.1', '*.2'], ROWS: ['*.name'] } }, fields: { 'steps.js': ['t', 'btn', 'sort'] }, tables: { 'data.js': ['*'], 'story.js': ['SCENES'] }, no: { 'a.js': ['Not for players at all'] }, yes: { 'yes.js': ['rest day'] }, skip: ['dev.js'], looked: { 'looked.js': ['r.name'] } };
+const NOTES = { shows: { toast: [0, 2], modal: [0] }, gives: { 'gives.js': ['hello'] }, parts: { 'parts.js': { LIST: ['*.1', '*.2'], ROWS: ['*.name'] } }, fields: { 'steps.js': ['t', 'btn', 'sort'] }, tables: { 'data.js': ['*'], 'story.js': ['SCENES'] }, drawn: { 'rooms.js': ['ART'] }, no: { 'a.js': ['Not for players at all'] }, yes: { 'yes.js': ['rest day'] }, skip: ['dev.js'], looked: { 'looked.js': ['r.name'] } };
 const run = (src, file) => mark(src, file || 'a.js', NOTES);
 /* what the code becomes */
 const to = (what, src, want, file) => { const fn = file === 'fn.js', wrap = t => fn ? 'function f() { ' + t + ' }' : t, r = run(wrap(src), file); is(what, r.out, wrap(want)); is(what + ' (twice is the same as once)', run(r.out, file).out, r.out); };
@@ -113,6 +113,7 @@ left('a marked sentence is not reported', "toast('Pay sheet ready.');", '');
 left('compared words, keys and messages for the maker are not reported', "if (a === 'Push day' || b.includes('Pull day')) console.warn('This went wrong'); throw new Error('Bad save file'); x = { 'Leg day': 1 };", '');
 left('the notes can say a sentence is not for players', "const note = 'Not for players at all'; keep(note);", '');
 left('a whole file of tables is not reported', "const B = { home: { name: 'Home', blurb: 'A place to sleep.' } };", '', 'data.js');
+left('a table of words that are drawn is not reported, the rest of its file is', "const ART = ['the fire stays lit', 'the doors open wide']; const other = 'something else to say'; keep(other);", 'something else to say', 'rooms.js');
 left('a named table is not reported, the rest of its file is', "const SCENES = { a: [['you', 'sad', 'Hello there, friend.']] }; const other = 'something else to say'; keep(other);", 'something else to say', 'story.js');
 { const r = run("const DONE = 'All done'; el.textContent = DONE; if (state === DONE) go();"); is('a word that is shown and also compared is pointed out', r.clash.map(c => c.text).join(' | '), 'All done'); }
 { const r = run("const box = (v, lab) => `<label aria-label=\"${lab === 'sec' ? 'seconds' : lab}\"><span>${lab}</span></label>`; x = box(1, t ? 'sec' : 'reps');"); is('a word that is shown, and compared somewhere else in the file', r.clash.map(c => c.text).join(' | '), 'sec'); }
@@ -120,5 +121,12 @@ left('a named table is not reported, the rest of its file is', "const SCENES = {
 { const r = run("x = list.map(r => `<button data-n=\"${esc(r.name)}\">${esc(r.name)}</button>`).join('');"); is('the same, when the value is a part of something', r.clash.map(c => c.text).join(' | '), 'r.name'); }
 { const r = run("x = list.map(r => `<button data-n=\"${esc(r.name)}\">${esc(r.name)}</button>`).join('');", 'looked.js'); is('a person has looked at it: the notes say so', r.clash.length, 0); }
 { const r = run("x = `<b title=\"${name}\">${name}</b>`;"); is('a tip is words too, so the same value in both is fine', r.clash.length, 0); }
+
+/* what was handed to the language's own helpers by hand is followed too, so that a second run finds the words added since */
+to('words in a list that is joined by hand', "x = `<p>${Lang.join([rate ? `${t} at ${r} an hour` : t, paid ? '' : 'no rate set'])}</p>`;", "x = Tx`<p>${Lang.join([rate ? Tx`${t} at ${r} an hour` : t, paid ? '' : Tx('no rate set')])}</p>`;");
+to('a list joined by hand with and', "el.textContent = Lang.join(hurt.map(b => b.ok ? 'the wall' : b.name), 'and');", "el.textContent = Lang.join(hurt.map(b => b.ok ? Tx('the wall') : b.name), 'and');");
+to('a name made small by hand', "x = `<p>${Lang.low(ok ? 'Timber' : name)} is here</p>`;", "x = Tx`<p>${Lang.low(ok ? Tx('Timber') : name)} is here</p>`;");
+to('a value of a counted sentence', "x = `<p>${Tx.n(n, '{0}: {n} hour', '{0}: {n} hours', who || 'Nobody')}</p>`;", "x = Tx`<p>${Tx.n(n, '{0}: {n} hour', '{0}: {n} hours', who || Tx('Nobody'))}</p>`;");
+to('the two forms of a counted sentence are left as they are', "toast(Tx.n(n, 'One day left', '{n} days left'));", "toast(Tx.n(n, 'One day left', '{n} days left'));");
 
 console.log(`${n} checks, ${bad} wrong.`); process.exit(bad ? 1 : 0);

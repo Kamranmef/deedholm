@@ -15,7 +15,9 @@
      "gives"   for a file, the helpers whose answer another file shows
      "fields"  for a file, the fields that another file shows: name, blurb
      "parts"   for a file, the parts of a table that another file shows: LIST ["*.1"] is the second thing of every row
-     "tables"  for a file, the tables to leave as they are: they are handed to Lang.table, or are not words at all
+     "tables"  for a file, the tables to leave as they are, because the file hands them to Lang.table or Lang.labels
+               (tools/lang/check.js makes sure that it does)
+     "drawn"   for a file, the tables to leave as they are, because they are drawn into a picture or are no words at all
      "skip"    files to leave as they are
      "looked"  for a file, what a person has looked at and found right as it is (see the last lines below)
    What it still cannot decide, it lists: a person then writes the text down in the notes under "yes" or "no".
@@ -81,7 +83,7 @@ function inPattern(p, id) {
 function mark(src, file, notes) {
   notes = notes || {}; const out = { out: src, undecided: [], clash: [], why: [] };
   if ((notes.skip || []).includes(file)) return out;
-  const tables = (notes.tables || {})[file] || []; if (tables.includes('*')) return out;
+  const tables = [...((notes.tables || {})[file] || []), ...((notes.drawn || {})[file] || [])]; if (tables.includes('*')) return out;
   const yes = new Set((notes.yes || {})[file] || []), no = new Set((notes.no || {})[file] || []), fields = new Set([...((notes.fields || {})['*'] || []), ...((notes.fields || {})[file] || [])]), gives = new Set((notes.gives || {})[file] || []), parts = (notes.parts || {})[file] || {}, shows = notes.shows || {}, passes = new Set(['esc', 'String', ...(notes.passes || [])]), looked = new Set((notes.looked || {})[file] || []);
   Lang.use('xi', NONE);
   const ast = acorn.parse(src, { ecmaVersion: 2022, ranges: true, preserveParens: true }), parent = new Map(), all = [];
@@ -92,7 +94,7 @@ function mark(src, file, notes) {
   const thing = id => { const r = refOf.get(id); return r && (r.resolved || manager.globalScope.set.get(id.name)); };
   const text = n => n.type === 'Literal' ? n.value : n.quasis.map(q => q.value.cooked).join('\u00a7'), line = n => src.slice(0, n.start).split('\n').length;
 
-  /* the tables of this file that are handed to Lang.table: their text is left where it is */
+  /* the tables of this file that are handed to Lang.table, or are drawn: their text is left where it is */
   const regions = []; for (const n of all) { if (n.type === 'VariableDeclarator' && n.init && n.id.type === 'Identifier' && tables.includes(n.id.name)) regions.push(n.init); if (n.type === 'AssignmentExpression' && tables.includes(nameOf(n.left))) regions.push(n.right); }
   const inTable = n => regions.some(r => r.start <= n.start && n.end <= r.end);
   /* helpers kept under a name of something else: X.label = () => ..., { label: () => ... } */
@@ -172,7 +174,9 @@ function mark(src, file, notes) {
   }
   function call(n, path) {
     const c = bare(n.callee), f = nameOf(c), A = n.arguments, a = A.map(bare), method = c.type === 'MemberExpression', results = () => helpers(c).forEach(h => answer(h, path, (i, to) => show(A[i], to))), each = (i, to) => { if (i === 0) show(c.object, [null, ...to]); };
-    if (isTx(c) || isTxPart(c)) return;
+    /* the language's own helpers, written by hand: the list that is joined, the name made small and the values of a counted sentence are shown */
+    if (isTxPart(c)) { const own = c.object.name + '.' + f; if (own === 'Lang.join') show(A[0], [null]); if (own === 'Lang.low') show(A[0]); if (own === 'Tx.n') A.slice(3).forEach(x => show(x)); return; }
+    if (isTx(c)) return;
     if (method && bare(c.object).name === 'Object') { if (f === 'values' && path.length) show(A[0], [null, ...path.slice(1)]); if (f === 'entries' && path.length > 1 && path[1] !== 0) show(A[0], [null, ...path.slice(2)]); return; }
     if (method && f === 'map') return helpers(A[0]).forEach(h => answer(h, path.slice(1), each));
     if (method && f === 'flatMap') return helpers(A[0]).forEach(h => answer(h, path, each));
