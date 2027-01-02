@@ -18,6 +18,10 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund acorn@8 acorn-walk@8 eslint-scope@7
           node tools/lang/mark-test.js
+      - name: Every name and line in the tables is handed over for translation, or is a word for the code
+        run: |
+          node tools/lang/check-test.js
+          node tools/lang/check.js
       - name: Old villages still open, damaged ones too
         run: node tools/check/saves.js
       - name: A phone, a computer and a tablet with the same village

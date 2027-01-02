@@ -165,4 +165,11 @@ const T = {
 const TT = Object.keys(T);
 
 root.DATA = { KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, UNITS, DECO, T, TT };
+/* The names and lines above are put into the player's language where they stand (js/lang.js). The activities are also
+   kept in the journal, so they stay English inside and are only shown in the language. A new table or field needs a
+   place here: node tools/lang/check.js says when one is missing. */
+if (root.Lang) {
+  root.Lang.table(root.DATA, 'KINDS.*.name KINDS.*.fx CUR.*.name GOODS.*.name AGES.*.name@age AGES.*.line B.*.name B.*.blurb B.*.role ANIMALS.*.name UNITS.*.name UNITS.*.blurb DECO.*.name T.*.n T.*.d');
+  root.Lang.labels(KINDS, '*.acts');
+}
 })(typeof window !== 'undefined' ? window : globalThis);

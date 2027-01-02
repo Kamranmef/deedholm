@@ -605,3 +605,10 @@ window.EXTRA = {
     "Hypothetically, if someone were to come to tea, would she need to bring her own cup?"
   ]
 };
+
+/* Every name and line above is only ever shown, never kept in a village, so each is put into the player's language
+   where it stands (js/lang.js). A new table or field needs a place here: node tools/lang/check.js says when one is missing. */
+if (window.Lang) {
+  window.Lang.table(window.CONTENT, 'names@name trades.* lines.* keepsakes.*.name keepsakes.*.blurb sets.*.name sets.*.blurb visitors.*.who visitors.*.title visitors.*.text visitors.*.a.label visitors.*.a.out visitors.*.b.label visitors.*.b.out');
+  window.Lang.table(window.EXTRA, 'lines.* notes');
+}

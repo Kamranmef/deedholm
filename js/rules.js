@@ -4,6 +4,7 @@
 'use strict';
 const H = 3600e3, DAY = 24 * H;
 
+if (!root.Lang && typeof require === 'function') require('./lang.js');
 if (!root.DATA && typeof require === 'function') require('./data.js');
 const { KINDS, KIND, CURS, CUR, GOODS, GOOD, AGES, B, BT, ANIMALS, UNITS, DECO, T, TT } = root.DATA;
 
@@ -305,6 +306,8 @@ const unitOf = (t, bw) => t === 't' ? 'time' : t === 'd' ? 'km' : t === 'b' && !
 function bests(logs, before, bw) { const o = {}; for (const l of logs) if (!l.del && l.x && l.id !== before) for (const e of l.x) { const k = norm(e.e), t = typeOf(e); for (const [r, kg] of e.s) if (r > 0) { const v = score(t, r, kg || 0, bw && (l.bw || bw)); if (!o[k] || (o[k].t === t && v > o[k].v)) o[k] = { v, t, r, kg: kg || 0, d: l.d, e: e.e }; } } return o; }
 /* the three lifts that have a ranking: best estimated one-rep max, from sets of ten or fewer */
 const BIG = [['bench', 'Bench press', /^(flat |barbell )*bench( press)?$/], ['squat', 'Squat', /^(back |barbell )*squats?$/], ['dead', 'Deadlift', /^(barbell |conventional |sumo )*deadlifts?$/]];
+/* the names of exercises are kept in the journal: they stay English inside, and are shown in the player's language (js/lang.js) */
+root.Lang.labels(EXER, '*'); root.Lang.labels(BIG, '*.1');
 function bigThree(logs) { const o = { bench: 0, squat: 0, dead: 0 }; for (const l of live(logs)) for (const e of l.x || []) { const b = BIG.find(q => q[2].test(norm(e.e))); if (b) for (const [r, kg] of e.s) if (r > 0 && r <= 10 && kg > 0) o[b[0]] = Math.max(o[b[0]], Math.floor(oneRM(r, kg))); } return o; }
 /* ---------- The streak ----------
    Every day with a finished session lights a lantern, and lanterns in a row are the streak. A rest day keeps it without adding to it.
@@ -534,6 +537,8 @@ function buildWall(S, logs, now) { tick(S, now); roll(S, now); if (S.wall >= wal
 /* ---------- Voyages ----------
    From the Iron Age, with a port and some fighters, one ship a day can sail to another village and try to raid it. The other village loses nothing. */
 const portOf = S => S.b.find(b => b.t === 'port' && b.l && !idle(S, b)), RIVALS = ['Saltmarsh', 'Thistleby', 'Kettleness', 'Low Brindle', 'Otterwick', 'Mossgate', 'Harrowmere', 'Pebblecombe', 'Fennick', 'Dunnock Bay', 'Cold Ladle', 'Wickenshaw', 'Gullhaven', 'Tarn End', 'Nettlecliff', 'Oxbow', 'Rookhythe', 'Smoke Hollow'];
+/* a voyage that is under way keeps the name of where it is going, so these stay English inside too */
+root.Lang.labels(RIVALS, '*@place');
 const fleet = S => { const p = portOf(S), a = Object.entries(S.army).reduce((s, [k, n]) => s + UNITS[k].pow * n, 0); return Math.round((a * 2 + wallPow(1)) * (1 + mods(S).def + (p ? p.l * .05 : 0))); };
 const sailTime = S => { const p = portOf(S); return Math.round((110 - (p ? p.l : 1) * 6) * MIN); }, sailCost = S => ({ food: nice(REF[S.age].food * 5) });
 /* three made-up villages a day, one easier, one even, one harder */

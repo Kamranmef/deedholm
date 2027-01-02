@@ -191,6 +191,8 @@ F.step = function (dt) {
 /* ---------- Touching one ---------- */
 F.near = (x, y) => { if (!visible) return null; let best = null; for (const o of every()) { if (!o.on) continue; const p = World.screen(o.x, o.y + .1, o.z), d = Math.hypot(p.x - x, p.y - y); if (d < 20 && (!best || d < best.d)) best = { d, o }; } return best && best.o; };
 const SAY = { drake: ['Quack. That will be all.', 'Quack!', '(adjusts one curly tail feather)'], dame: ['Quack quack quack!', '(counts the ducklings. Four. Good.)', 'Quack. Have you any bread?'], duckling: ['Peep!', 'Peep peep peep!', '(falls over its own feet)', '(wiggles)'], gull: ['Kyow! Kyow!', '(looks at your sandwich)', 'Mine.', 'Kyow.'], robin: ['(tilts its head)', 'Tic. Tic tic.', '(looks at you with one eye, then the other)'], tit: ['Tsee-tsee!', '(hops twice)', 'Tsee!'] };
+/* the bubble says what kind of animal is speaking (a drake, a gull): these short names are for the code, and they are shown in the player's language */
+Lang.labels(Object.keys(SAY));
 F.hello = o => { const d = ducks.includes(o); if (o.act !== 'air' && o.act !== 'gone') { if (d) { F.tell(o.kit ? 'peep' : 'quack', o); o.way = null; rest(o, pick(['quack', 'flap', 'shake']), .9, 1.5); } else if (o.kind === 'gull') { rest(o, 'call', 1.8, 2); } else { o.then = null; rest(o, 'sing', 1, 1.5); } } return pick(SAY[o.kind]); };
 F.tell = (k, o) => { if (window.Place && Place.pet && o) Place.pet(k, o.x, o.z, o.kit ? .6 : 1); };
 F._ = { ducks, gulls, small, rest, loft, landAt, step, survey, crowns, meadow, get rigs() { return rigs; }, get beaches() { return beaches; }, get pools() { return pools; }, get rocks() { return rocks; } };

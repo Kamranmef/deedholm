@@ -10,6 +10,16 @@
   "content.js": [
    "*"
   ],
+  "rules.js": [
+   "EXER",
+   "BIG",
+   "RIVALS"
+  ],
+  "panels.js": [
+   "CARDIO"
+  ]
+ },
+ "drawn": {
   "music.js": [
    "T"
   ],
@@ -22,15 +32,8 @@
    "ART",
    "ST",
    "THEME",
-   "DECO"
-  ],
-  "rules.js": [
-   "EXER",
-   "BIG",
-   "RIVALS"
-  ],
-  "panels.js": [
-   "CARDIO"
+   "DECO",
+   "CODE"
   ]
  },
  "shows": {
@@ -183,7 +186,29 @@
    "Total"
   ],
   "journal.js": [
-   "AED "
+   "AED ",
+   "AED"
+  ]
+ },
+ "looked": {
+  "journal.js": [
+   "s"
+  ],
+  "mod.js": [
+   "window.DEEDHOLM_CONTACT"
+  ],
+  "pals.js": [
+   "r.name"
+  ],
+  "panels.js": [
+   "o.e",
+   "s.n"
+  ],
+  "ui.js": [
+   "page",
+   "a",
+   "v",
+   "today"
   ]
  }
 }

@@ -300,6 +300,8 @@ P.step = function (dt, clock) {
 /* who was tapped? */
 P.tap = (x, y) => { if (!shown) return null; let best = null; const b = window.Birds && Birds.on && Birds.near(x, y); if (b) return b; for (const o of [...cats, ...buns]) { const p = World.screen(o.x, o.y + .14, o.z), d = Math.hypot(p.x - x, p.y - y); if (d < 22 && (!best || d < best.d)) best = { d, o }; } return best && best.o; };
 const SAY = { cat: ['Mrrp?', 'Purrrr.', 'Meow.', '(a slow blink)', 'Mew. That means hello.', '(shows you its belly)'], kitten: ['Mew!', 'Mew mew mew!', '(pounces on your finger)', 'Prrp?'], rabbit: ['(nose twitches)', '(thump)', '(one ear goes up)', '(pretends to be a stone)'], 'baby rabbit': ['(tiny nose twitch)', '(falls over, gets up)', '(hides behind one ear)'] };
+/* the bubble says what kind of animal is speaking (a cat, a kitten): these short names are for the code, and they are shown in the player's language */
+Lang.labels(Object.keys(SAY));
 P.hello = o => { if (o.bird) { heart(o.x, o.y + .34, o.z, 1); return Birds.hello(o); } heart(o.x, o.y + .40, o.z, 2); if (o.cat) { P.tell('mew', o); o.mew = .45; if (o.act === 'nap') o.t = 0; else if (!o.up && /sit|walk|loaf|wash/.test(o.act)) { o.then = null; rest(o, Math.random() < .5 ? 'roll' : 'sit', 3, 5); } } else if (!/bolt|leap|dash|shelter|puddle/.test(o.act)) { letGo(o); o.then = null; if (Math.random() < .5) jump(o, 2); else rest(o, 'stand', 2.5, 4); } return pick(SAY[o.kind]); };
 P.tell = (k, o) => { if (window.Place && Place.pet && o) Place.pet(k, o.x, o.z, o.size); };
 P._ = { cats, buns, flies, hearts, roof, spot, dry, houses, cover, reach, climb, down, leap, rest, go, pounce, toPuddle, dash, jump, catPlan, bunPlan, survey, route, heart, get rigs() { return rigs; }, get part() { return part; } };
