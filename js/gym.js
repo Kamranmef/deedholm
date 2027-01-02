@@ -83,11 +83,12 @@ const TEXT = X.TEXT = {
     dance: ['Start small and let it grow.', 'Soft knees, always.', 'Nobody is watching. Burdock has covered his eyes.']
   },
   body: {
-    why: 'To work out calories I need your weight, height, age, sex and how active you are. They stay on this device. They are never sent to your account, to friends or to the rankings.',
+    why: 'To work out calories I need your weight, height, age, sex and how active you are. They stay on this device. They are never sent to your account, to friends or to the rankings. Calories are for players of 18 and over.',
     title: 'You, in numbers', kg: 'Weight', cm: 'Height', age: 'Age', sex: 'Sex used in the formula', sexes: { f: 'Female', m: 'Male', x: 'In between' }, sexHint: 'The formula was only measured for two sexes. \u201cIn between\u201d takes the middle of both.',
     act: 'A normal week', acts: ['Mostly sitting', 'Sitting, with some walking', 'On my feet a lot', 'Active most days', 'Hard training or heavy work'],
     save: 'Save on this device', wipe: 'Forget these details', gone: 'Forgotten. Nothing was kept.', saved: 'Saved on this device only.', bad: { kg: 'Your weight should be between 25 and 350 kg.', cm: 'Your height should be between 100 and 250 cm.', age: 'Your age should be between 8 and 110.', sex: 'Choose which formula to use.', act: 'Choose what a normal week looks like.' },
     rest: 'Burned at complete rest', day: 'Burned on a normal day', unit: 'kcal a day', hide: 'Show calories while I train',
+    none: 'None of these numbers were kept.',
     young: 'Calories are not shown under 18. Your body is still growing, and growing needs plenty of food. You still see every muscle and how hard each exercise is.',
     how: 'How is this worked out?', howText: 'Rest: the Mifflin-St Jeor equation (1990), and the Schofield equations used by the FAO and WHO for under 19. A normal day: rest times an activity level from the same FAO and WHO report. Exercise: the effort of each exercise from the 2024 Adult Compendium of Physical Activities, times your weight and the time on the clock. These are averages over many people. Yours can easily be a fifth higher or lower, so read them as a rough guide and not as advice on what to eat.'
   },
@@ -316,7 +317,7 @@ const rank = (e, p) => norm(e.n).startsWith(p) ? 0 : norm(e.n).includes(' ' + p)
 /* how active a normal week is: FAO, WHO and UNU, Human energy requirements (2001). Light 1.40 to 1.69, active 1.70 to 1.99, vigorous 2.00 to 2.40 */
 const PAL = X.PAL = [1.4, 1.55, 1.7, 1.85, 2.1];
 /* the body of whoever plays: {kg, cm, age, sex: f, m or x, act: 0 to 4}. '' if it can be used, or else the name of what is wrong */
-X.badBody = b => !b ? 'kg' : !(b.kg >= 25 && b.kg <= 350) ? 'kg' : !(b.cm >= 100 && b.cm <= 250) ? 'cm' : !(b.age >= 8 && b.age <= 110) ? 'age' : !['f', 'm', 'x'].includes(b.sex) ? 'sex' : !(b.act >= 0 && b.act < PAL.length) ? 'act' : '';
+X.badBody = b => { const n = (v, a, z) => typeof v === 'number' && v >= a && v <= z; return !b || typeof b !== 'object' || !n(b.kg, 25, 350) ? 'kg' : !n(b.cm, 100, 250) ? 'cm' : !n(b.age, 8, 110) ? 'age' : !['f', 'm', 'x'].includes(b.sex) ? 'sex' : !(Number.isInteger(b.act) && b.act >= 0 && b.act < PAL.length) ? 'act' : ''; };
 /* kcal a day at rest. Mifflin-St Jeor was measured from 19 on; below that the Schofield equations by weight */
 const RMR = { f: b => 10 * b.kg + 6.25 * b.cm - 5 * b.age - 161, m: b => 10 * b.kg + 6.25 * b.cm - 5 * b.age + 5 }, KID = { m: b => b.age < 10 ? 22.706 * b.kg + 504.3 : 17.686 * b.kg + 658.2, f: b => b.age < 10 ? 20.315 * b.kg + 485.9 : 13.384 * b.kg + 692.6 };
 X.rest = b => { const F = b.age < 19 ? KID : RMR; return Math.max(500, b.sex === 'x' ? (F.f(b) + F.m(b)) / 2 : F[b.sex](b)); };

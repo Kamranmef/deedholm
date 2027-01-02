@@ -20,4 +20,4 @@ window.DEEDHOLM_CHAT = { typing: false };
 
 /* Dev Mode, for testers. What is kept here is a fingerprint of the code, not the code itself. It is made in 250,000 rounds, which makes guessing slow. Leave hash empty to switch Dev Mode off. */
 window.DEEDHOLM_DEV = { salt: "2ad60bbc16dea0e90ddcc3d727219d76", rounds: 250000, hash: "acea0462a3fe531f3a927d272953b794276cb8948e55fe572ff9522038ffcbb5" };
-window.DEEDHOLM_VERSION = "3.10.1";
+window.DEEDHOLM_VERSION = "3.11";
