@@ -92,10 +92,11 @@ To host your own copy, push this folder to a GitHub repository, open Settings, P
 | `js/folk.js`, `js/habits.js` | The villagers: how their parts, clothes and tools fit together and how they move; what they do with their day |
 | `js/clay.js`, `models/` | The sculpted things (people, hands, trees, grass, animals, fire logs), their soft material, the wind and the flames |
 | `js/sound.js`, `sound/` | The sounds of the village, placed on the map |
-| `js/world.js` | The island: terrain, sea, paths, people, weather, time of day, camera |
+| `js/world.js` | The island: terrain, paths, people, weather, time of day, camera |
 | `js/rooms.js` | The 18 session rooms, and how one is chosen from the words you use |
 | `js/battle.js` | The raids: who fights whom, what flies, the health bars and your powers |
 | `js/roads.js` | How roads are drawn, and how the player lays them |
+| `js/water.js` | The sea and the river: where the banks lie, the waves, the foam, the ice |
 | `js/lawn.js` | The grass: carpets of blades that follow the camera, flowers, fallen leaves, and the fine detail of the ground |
 | `js/pets.js`, `js/birds.js`, `js/bones.js` | What the cats, rabbits and birds do all day; the skeletons, fur and soft skin they do it with |
 | `js/marks.js` | Paw prints in snow, puddles and splashes |
